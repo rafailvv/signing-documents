@@ -1,7 +1,9 @@
 from base64 import urlsafe_b64encode
+from gc import collect
 from json import dumps
 from pathlib import Path
 
+import fitz
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -35,7 +37,7 @@ from .models import (
     UploadJobResult,
     UploadResponse,
 )
-from .auto_placement import create_auto_placements
+from .auto_placement import create_auto_placements, select_auto_targets
 from .ai_analysis import (
     apply_ai_review_decisions,
     ai_configured,
@@ -51,6 +53,7 @@ from .upload import validate_pdf_upload
 
 
 MAX_ASSET_BYTES = 5 * 1024 * 1024
+RUNTIME_ARTIFACT_TTL_SECONDS = 24 * 60 * 60
 
 LEGAL_DOCUMENTS = {
     "public-offer.pdf": "Публичная оферта",
@@ -87,6 +90,8 @@ async def read_png_upload(file: UploadFile) -> bytes:
 def create_app(settings: Settings | None = None) -> FastAPI:
     app_settings = settings or get_settings()
     storage = get_storage(app_settings)
+    # Jobs are process-local, so files left by a previous process are unreachable.
+    storage.clear_runtime()
     session_factory = init_db(app_settings)
     get_db = session_dependency(session_factory)
     get_current_user = make_current_user_dependency(settings=app_settings, get_db=get_db)
@@ -108,6 +113,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.jobs = JobRepository()
     legal_dir = Path(__file__).resolve().parent.parent / "frontend" / "legal"
+
+    def prune_stale_runtime() -> None:
+        stale_job_ids, stale_export_ids = app.state.jobs.prune_stale(
+            max_age_seconds=RUNTIME_ARTIFACT_TTL_SECONDS,
+        )
+        if not stale_job_ids and not stale_export_ids:
+            return
+        storage.clear_jobs(stale_job_ids)
+        storage.clear_exports(stale_export_ids)
+        fitz.TOOLS.store_shrink(100)
+        collect()
 
     @app.middleware("http")
     async def security_middleware(request: Request, call_next):
@@ -352,6 +368,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         files: list[UploadFile] = File(...),
         current_user: User = Depends(get_current_user),
     ) -> UploadResponse:
+        prune_stale_runtime()
         results: list[UploadJobResult] = []
 
         for upload in files:
@@ -390,6 +407,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/jobs", response_model=JobsResponse, tags=["Documents"], summary="Список моих документов")
     def list_jobs(current_user: User = Depends(get_current_user)) -> JobsResponse:
+        prune_stale_runtime()
         return JobsResponse(
             jobs=[
                 DocumentJobSummary(
@@ -413,23 +431,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.jobs.clear(current_user.id)
         return {"status": "ok"}
 
-    def analyze_job(job: DocumentJob, options: ProcessingOptions) -> AnalyzeJobResult:
+    def analyze_job(
+        job: DocumentJob,
+        options: ProcessingOptions,
+        *,
+        retain_analyses: bool = True,
+    ) -> AnalyzeJobResult:
         job.status = JobStatus.ANALYZING
         job.options = options
+        job.analyses = []
+        analyses = []
         try:
             analyses = analyze_pdf(
                 job.source_path,
                 ocr_languages=app_settings.ocr_languages,
             )
-            job.analyses = analyses
             candidates = [
                 candidate
                 for analysis in analyses
                 for candidate in analysis.candidates
             ]
-            high_confidence_candidates = [
-                candidate for candidate in candidates if candidate.confidence >= 0.7
-            ]
+            high_confidence_candidates = select_auto_targets(analyses)
             job.placements = create_auto_placements(
                 analyses=analyses,
                 options=options,
@@ -501,9 +523,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     job.warnings.append("ai_skipped:not_configured")
 
             job.warnings = sorted(set(job.warnings))
+            if retain_analyses:
+                job.analyses = analyses
         except Exception as exc:
             job.status = JobStatus.FAILED
             job.errors.append(f"analysis failed: {exc}")
+        finally:
+            if not retain_analyses:
+                analyses.clear()
+            fitz.TOOLS.store_shrink(100)
+            collect()
 
         return AnalyzeJobResult(
             job_id=job.job_id,
@@ -564,6 +593,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         add_name_if_missing: bool,
         use_ai: bool,
     ) -> ProcessResponse:
+        prune_stale_runtime()
         options = ProcessingOptions(
             place_signature=place_signature,
             place_stamp=place_stamp,
@@ -578,7 +608,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if job is None:
                 reports.append(report)
                 continue
-            analyze_job(job, options)
+            analyze_job(job, options, retain_analyses=False)
             reports.append(process_report_for_job(job))
             if job.status != JobStatus.FAILED:
                 jobs.append(job)
@@ -612,6 +642,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/analyze", response_model=AnalyzeResponse, tags=["Documents"], summary="Проанализировать PDF")
     def analyze_documents(
         request: AnalyzeRequest,
+        compact: bool = False,
         current_user: User = Depends(get_current_user),
     ) -> AnalyzeResponse:
         results: list[AnalyzeJobResult] = []
@@ -628,7 +659,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 continue
 
-            results.append(analyze_job(job, request.options))
+            results.append(
+                analyze_job(job, request.options, retain_analyses=not compact)
+            )
 
         return AnalyzeResponse(jobs=results)
 
@@ -806,9 +839,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 continue
             if job.status == JobStatus.FAILED:
                 warnings.append(f"{job_id}: skipped failed job")
-                continue
-            if job.options.require_manual_confirmation and not job.confirmed_by_user:
-                warnings.append(f"{job_id}: manual confirmation required")
                 continue
             jobs.append(job)
 

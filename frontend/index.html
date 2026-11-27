@@ -2415,7 +2415,7 @@
         try {
           for (const id of ids) {
             try {
-              const response = await apiFetch("/analyze", {
+              const response = await apiFetch("/analyze?compact=true", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ [key.ids]: [id], options: options() }),
@@ -2423,7 +2423,11 @@
               if (!response.ok) throw new Error(`analysis failed: ${response.status}`);
               const body = await response.json();
               for (const result of body.jobs || []) {
-                analysisById.set(result[key.id], result);
+                analysisById.set(result[key.id], {
+                  status: result.status,
+                  warnings: result.warnings || [],
+                  errors: result.errors || [],
+                });
               }
             } catch {
               failedAnalysisCount += 1;
@@ -2943,10 +2947,13 @@
       function deleteSelected() {
         const selected = getSelectedModel();
         if (!selected) return;
+        const selectedElement = document.querySelector(".overlay.selected");
         selected.item[selected.type] = null;
         currentItems = currentItems.filter((item) => item.signature || item.stamp || item.name);
+        selectedElement?.remove();
         selectedOverlay = firstOverlayId();
-        renderEditor();
+        selectOverlayElement();
+        renderSelectedTool();
       }
 
       function isTypingTarget(target) {

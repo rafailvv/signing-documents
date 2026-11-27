@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from pathlib import Path
+from time import time
+
 from .models import DocumentJob, ExportResult
 
 
@@ -55,3 +58,35 @@ class JobRepository:
         if user_id is not None and export.user_id != user_id:
             return None
         return export
+
+    def prune_stale(
+        self,
+        *,
+        max_age_seconds: float,
+        now: float | None = None,
+    ) -> tuple[list[str], list[str]]:
+        cutoff = (time() if now is None else now) - max_age_seconds
+        stale_job_ids = [
+            job_id
+            for job_id, job in self._jobs.items()
+            if artifact_is_stale(job.source_path, cutoff=cutoff)
+        ]
+        stale_export_ids = [
+            export_id
+            for export_id, export in self._exports.items()
+            if artifact_is_stale(export.path, cutoff=cutoff)
+        ]
+
+        for job_id in stale_job_ids:
+            self._jobs.pop(job_id, None)
+        for export_id in stale_export_ids:
+            self._exports.pop(export_id, None)
+
+        return stale_job_ids, stale_export_ids
+
+
+def artifact_is_stale(path: Path, *, cutoff: float) -> bool:
+    try:
+        return path.stat().st_mtime < cutoff
+    except OSError:
+        return True

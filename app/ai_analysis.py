@@ -6,6 +6,7 @@ from typing import Any
 import fitz
 from openai import OpenAI
 
+from .auto_placement import select_auto_targets
 from .models import (
     AIPlacementDecision,
     AIPlacementDecisions,
@@ -145,11 +146,6 @@ def run_ai_analysis(
     model: str,
     timeout_seconds: float,
 ) -> AIPlacementDecisions:
-    client = OpenAI(
-        api_key=api_key,
-        base_url=base_url,
-        timeout=timeout_seconds,
-    )
     ai_analyses = select_ai_analyses(
         analyses=analyses,
         local_placements=local_placements,
@@ -175,27 +171,32 @@ def run_ai_analysis(
     ):
         content.extend(build_crop_inputs(source_path=source_path, analyses=ai_analyses))
 
-    response = client.responses.create(
-        model=model,
-        input=[
-            {
-                "role": "system",
-                "content": [{"type": "input_text", "text": SYSTEM_PROMPT}],
+    with OpenAI(
+        api_key=api_key,
+        base_url=base_url,
+        timeout=timeout_seconds,
+    ) as client:
+        response = client.responses.create(
+            model=model,
+            input=[
+                {
+                    "role": "system",
+                    "content": [{"type": "input_text", "text": SYSTEM_PROMPT}],
+                },
+                {"role": "user", "content": content},
+            ],
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "signature_placement_decisions",
+                    "strict": True,
+                    "schema": AI_DECISION_SCHEMA,
+                }
             },
-            {"role": "user", "content": content},
-        ],
-        text={
-            "format": {
-                "type": "json_schema",
-                "name": "signature_placement_decisions",
-                "strict": True,
-                "schema": AI_DECISION_SCHEMA,
-            }
-        },
-        max_output_tokens=1200,
-        store=False,
-        truncation="auto",
-    )
+            max_output_tokens=1200,
+            store=False,
+            truncation="auto",
+        )
     return parse_ai_response(response.output_text)
 
 
@@ -469,9 +470,7 @@ def should_request_ai_review(
     local_placements: list[Placement],
 ) -> bool:
     candidates = [candidate for analysis in analyses for candidate in analysis.candidates]
-    strong_candidates = [
-        candidate for candidate in candidates if candidate.confidence >= HIGH_CONFIDENCE_CANDIDATE
-    ]
+    strong_candidates = select_auto_targets(analyses)
     if not candidates:
         return True
     if len(strong_candidates) != 1:
@@ -507,10 +506,7 @@ def should_include_visual_context(
     if len(local_placements) != 1:
         return True
 
-    candidates = [candidate for analysis in analyses for candidate in analysis.candidates]
-    strong_candidates = [
-        candidate for candidate in candidates if candidate.confidence >= HIGH_CONFIDENCE_CANDIDATE
-    ]
+    strong_candidates = select_auto_targets(analyses)
     if len(strong_candidates) != 1:
         return True
     if has_risky_warnings(

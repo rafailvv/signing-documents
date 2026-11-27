@@ -24,20 +24,31 @@ def create_auto_placements(
     options: ProcessingOptions,
 ) -> list[Placement]:
     placements: list[Placement] = []
+    analyses_by_page = {analysis.page_number: analysis for analysis in analyses}
 
-    for analysis in analyses:
-        for candidate in analysis.candidates:
-            if candidate.confidence < 0.7 or candidate.line_bbox is None:
-                continue
-            placement = create_placement_from_target(
-                analysis=analysis,
-                target=candidate,
-                options=options,
-            )
-            if placement is not None:
-                placements.append(placement)
+    for candidate in select_auto_targets(analyses):
+        analysis = analyses_by_page[candidate.page_number]
+        placement = create_placement_from_target(
+            analysis=analysis,
+            target=candidate,
+            options=options,
+        )
+        if placement is not None:
+            placements.append(placement)
 
     return placements
+
+
+def select_auto_targets(analyses: list[PageAnalysis]) -> list[SignatureTarget]:
+    """Prefer unambiguous signing zones over incidental matches elsewhere."""
+    eligible = [
+        candidate
+        for analysis in analyses
+        for candidate in analysis.candidates
+        if candidate.confidence >= 0.7 and candidate.line_bbox is not None
+    ]
+    unambiguous = [candidate for candidate in eligible if not candidate.warnings]
+    return unambiguous or eligible
 
 
 def create_placement_from_target(
@@ -136,13 +147,33 @@ def calculate_stamp_bbox(
 
     anchor_bbox = line_bbox or signature_bbox
     anchor_center_x = (anchor_bbox.x0 + anchor_bbox.x1) / 2
+    anchor_center_y = (anchor_bbox.y0 + anchor_bbox.y1) / 2
+    line_width = anchor_bbox.x1 - anchor_bbox.x0
+    is_short_named_line = (
+        anchor in {"Венедиктов", "Венедиктов Р.В.", "Генеральный директор"}
+        and line_width < 150
+    )
+    is_lower_page_signing_line = is_short_named_line and anchor_center_y >= page_size.height * 0.45
     if anchor == "подпись" and signature_width < 180:
         x0 = signature_bbox.x0 - size * 0.18
+    elif is_lower_page_signing_line:
+        # Orders use a short name line in the lower half of the page. Align the
+        # stamp with the left edge of the signature container, as in the approved layout.
+        x0 = signature_bbox.x0 - size * 0.04
+    elif is_short_named_line:
+        x0 = signature_bbox.x0 - size * 0.55
     elif anchor_center_x < page_size.width * 0.42:
         x0 = signature_bbox.x1 - size * 0.35
     else:
         x0 = signature_bbox.x0 + signature_width * 0.08
-    overlap_ratio = 0.28 if anchor == "подпись" and signature_width < 180 else 0.42
+    if anchor == "подпись" and signature_width < 180:
+        overlap_ratio = 0.28
+    elif is_lower_page_signing_line:
+        overlap_ratio = 0.47
+    elif is_short_named_line:
+        overlap_ratio = 0.8
+    else:
+        overlap_ratio = 0.42
     y0 = signature_bbox.y1 - size * overlap_ratio
     return clamped_bbox_from_size(
         x0=x0,
