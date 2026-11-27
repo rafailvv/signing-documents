@@ -1,16 +1,13 @@
 from uuid import uuid4
 
-from .local_analysis import normalize_token
 from .models import (
     BoundingBox,
     ImageOverlay,
-    NameOverlay,
     PageAnalysis,
     PageSize,
     Placement,
     ProcessingOptions,
     SignatureTarget,
-    WordBox,
 )
 
 
@@ -59,7 +56,6 @@ def create_placement_from_target(
 ) -> Placement | None:
     signature = None
     stamp = None
-    name = None
 
     signature_bbox = calculate_signature_bbox(
         target.line_bbox,
@@ -79,17 +75,7 @@ def create_placement_from_target(
         )
         stamp = ImageOverlay(enabled=True, bbox=stamp_bbox, rotation=0)
 
-    if options.add_name_if_missing and not page_has_full_name_near_target(
-        analysis=analysis,
-        target=target,
-    ):
-        name = NameOverlay(
-            enabled=True,
-            text="Венедиктов Р.В.",
-            bbox=calculate_name_bbox(signature_bbox, analysis.page_size),
-        )
-
-    if not any((signature, stamp, name)):
+    if signature is None and stamp is None:
         return None
 
     return Placement(
@@ -97,7 +83,6 @@ def create_placement_from_target(
         page_number=target.page_number,
         signature=signature,
         stamp=stamp,
-        name=name,
         confidence=target.confidence,
         needs_manual_review=bool(target.warnings),
         source="auto",
@@ -180,79 +165,6 @@ def calculate_stamp_bbox(
         y0=y0,
         width=size,
         height=size,
-        page_size=page_size,
-    )
-
-
-def calculate_name_bbox(signature_bbox: BoundingBox, page_size: PageSize) -> BoundingBox:
-    width = min(190, page_size.width * 0.36)
-    height = 30
-    x0 = signature_bbox.x1 + 12
-    if x0 + width > page_size.width:
-        x0 = max(0, signature_bbox.x0)
-        y0 = min(page_size.height - height, signature_bbox.y1 + 8)
-    else:
-        y0 = signature_bbox.y1 - height
-    return clamp_bbox(BoundingBox(x0=x0, y0=y0, x1=x0 + width, y1=y0 + height), page_size)
-
-
-def page_has_full_name_near_target(
-    *,
-    analysis: PageAnalysis,
-    target: SignatureTarget,
-) -> bool:
-    nearby_words = [
-        word
-        for word in analysis.words
-        if bboxes_overlap_or_near(word.bbox, target.context_bbox, padding=20)
-    ]
-    if contains_venediktov_full_name(nearby_words):
-        return True
-
-    if target.line_bbox is not None:
-        target_y = (target.line_bbox.y0 + target.line_bbox.y1) / 2
-        same_row_words = [
-            word
-            for word in analysis.words
-            if abs(((word.bbox.y0 + word.bbox.y1) / 2) - target_y) <= 18
-        ]
-        if contains_venediktov_full_name(same_row_words):
-            return True
-
-    return False
-
-
-def contains_venediktov_full_name(words: list[WordBox]) -> bool:
-    normalized = [normalize_token(word.text) for word in words]
-    for index in range(0, len(normalized) - 1):
-        if normalized[index] == "венедиктов" and normalized[index + 1] == "рв":
-            return True
-        if (
-            normalized[index] == "венедиктов"
-            and len(normalized[index + 1]) > 1
-            and normalized[index + 1] not in {"подпись", "директор"}
-        ):
-            return True
-    return False
-
-
-def bboxes_overlap_or_near(a: BoundingBox, b: BoundingBox, padding: float = 0) -> bool:
-    return not (
-        a.x1 < b.x0 - padding
-        or a.x0 > b.x1 + padding
-        or a.y1 < b.y0 - padding
-        or a.y0 > b.y1 + padding
-    )
-
-
-def clamp_bbox(bbox: BoundingBox, page_size: PageSize) -> BoundingBox:
-    width = bbox.x1 - bbox.x0
-    height = bbox.y1 - bbox.y0
-    return clamped_bbox_from_size(
-        x0=bbox.x0,
-        y0=bbox.y0,
-        width=width,
-        height=height,
         page_size=page_size,
     )
 

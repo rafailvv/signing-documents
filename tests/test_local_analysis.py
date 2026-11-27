@@ -174,6 +174,29 @@ def test_analyze_endpoint_saves_results_and_sets_ready_status(tmp_path):
     assert job.placements[0].source == "auto"
 
 
+def test_compact_analyze_releases_detailed_page_analysis(tmp_path):
+    client, app = make_client(tmp_path)
+    job_id = upload_pdf(
+        client,
+        make_signature_pdf_bytes(
+            text="Венедиктов Р.В.",
+            line=(210, 720, 430, 720),
+        ),
+    )
+
+    response = client.post(
+        "/analyze?compact=true",
+        json={"job_ids": [job_id], "options": {"use_ai": False}},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["jobs"][0]["page_analyses"] == []
+    job = app.state.jobs.get(job_id)
+    assert job.analyses == []
+    assert len(job.placements) == 1
+    assert job.status == JobStatus.READY
+
+
 def test_preview_returns_auto_placements_after_analyze(tmp_path):
     client, _app = make_client(tmp_path)
     job_id = upload_pdf(
@@ -193,7 +216,7 @@ def test_preview_returns_auto_placements_after_analyze(tmp_path):
     assert placements[0]["source"] == "auto"
     assert placements[0]["signature"] is not None
     assert placements[0]["stamp"] is not None
-    assert placements[0]["name"]["text"] == "Венедиктов Р.В."
+    assert placements[0]["name"] is None
 
 
 def test_analyze_endpoint_marks_ambiguous_multiple_lines_needs_review(tmp_path):

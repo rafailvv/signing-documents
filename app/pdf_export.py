@@ -7,7 +7,7 @@ import fitz
 from PIL import Image
 
 from .config import Settings
-from .models import DocumentJob, ExportResult, ExportType, ExportedFile, JobStatus
+from .models import DocumentJob, ExportResult, ExportType, ExportedFile, JobStatus, NameOverlay
 from .storage import LocalStorage, sanitize_filename
 
 
@@ -139,13 +139,7 @@ def export_single_pdf(
                 )
 
             if placement.name and placement.name.enabled:
-                rect = fitz.Rect(placement.name.bbox.as_list())
-                insert_name_text(
-                    page=page,
-                    rect=rect,
-                    text=placement.name.text,
-                    font_path=name_font_path,
-                )
+                insert_document_text(page, placement.name, name_font_path)
 
         document.save(output_path, garbage=4, deflate=True, deflate_images=True)
 
@@ -190,6 +184,32 @@ def insert_image(
     return page.insert_image(**kwargs)
 
 
+def insert_document_text(page: fitz.Page, overlay: NameOverlay, font_path: Path | None) -> None:
+    rect = fitz.Rect(overlay.bbox.as_list())
+    if overlay.font_size is None:
+        insert_name_text(page=page, rect=rect, text=overlay.text, font_path=font_path)
+        return
+
+    text = " ".join(overlay.text.splitlines()).strip()
+    if not text:
+        return
+    font = fitz.Font(fontfile=str(font_path)) if font_path else fitz.Font("helv")
+    text_width = font.text_length(text, fontsize=1)
+    font_size = min(overlay.font_size, rect.height / 1.5, rect.width / max(text_width, 1))
+    baseline = rect.tl + (0, (rect.height + (font.ascender + font.descender) * font_size) / 2)
+    color = tuple(int(overlay.color[index:index + 2], 16) / 255 for index in (1, 3, 5))
+    page.insert_text(
+        baseline * page.derotation_matrix,
+        text,
+        fontsize=font_size,
+        fontname="namefont" if font_path else "helv",
+        fontfile=str(font_path) if font_path else None,
+        color=color,
+        rotate=page.rotation,
+        overlay=True,
+    )
+
+
 def insert_name_text(
     *,
     page: fitz.Page,
@@ -210,11 +230,14 @@ def insert_name_text(
     page.insert_textbox(rect, text, **kwargs)
 
 
-def find_unicode_font() -> Path | None:
+def find_unicode_font(*, shared_only: bool = False) -> Path | None:
     candidates = [
-        Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
-        Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
     ]
+    if not shared_only:
+        candidates.extend((
+            Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+            Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
+        ))
     return next((path for path in candidates if path.exists()), None)

@@ -57,11 +57,8 @@ def test_parse_ai_response_validates_structured_json():
                         "verdict": "adjust_local",
                         "should_sign": True,
                         "should_stamp": True,
-                        "should_add_name": False,
-                        "name_text": None,
                         "signature_bbox": {"x0": 120, "y0": 610, "x1": 330, "y1": 690},
                         "stamp_bbox": {"x0": 310, "y0": 585, "x1": 430, "y1": 705},
-                        "name_bbox": None,
                         "confidence": 0.91,
                         "needs_manual_review": False,
                         "reason": "real signature line near signer",
@@ -93,21 +90,18 @@ def test_parse_ai_response_normalizes_unused_zero_bbox_to_null():
                         "verdict": "manual_review",
                         "should_sign": False,
                         "should_stamp": False,
-                        "should_add_name": False,
-                        "name_text": None,
                         "signature_bbox": None,
-                        "stamp_bbox": None,
-                        "name_bbox": {"x0": 0, "y0": 0, "x1": 0, "y1": 0},
+                        "stamp_bbox": {"x0": 0, "y0": 0, "x1": 0, "y1": 0},
                         "confidence": 0.5,
                         "needs_manual_review": True,
-                        "reason": "no safe name placement",
+                        "reason": "no safe stamp placement",
                     }
                 ]
             }
         )
     )
 
-    assert response.decisions[0].name_bbox is None
+    assert response.decisions[0].stamp_bbox is None
 
 
 def test_ai_context_and_crops_include_only_candidate_context(tmp_path):
@@ -177,25 +171,23 @@ def test_analyze_applies_ai_adjust_local_when_ai_succeeds(tmp_path, monkeypatch)
     )
 
     def fake_run_ai_analysis(**kwargs):
-        return AIPlacementDecisions(
-            decisions=[
-                AIPlacementDecision(
-                    candidate_id="target_ai",
-                    page_number=1,
-                    verdict="adjust_local",
-                    should_sign=True,
-                    should_stamp=True,
-                    should_add_name=True,
-                    name_text="Венедиктов Р.В.",
-                    signature_bbox=BoundingBox(x0=120, y0=685, x1=320, y1=750),
-                    stamp_bbox=BoundingBox(x0=80, y0=665, x1=180, y1=765),
-                    name_bbox=BoundingBox(x0=390, y0=725, x1=540, y1=750),
-                    confidence=0.93,
-                    needs_manual_review=False,
-                    reason="AI selected real signing zone",
-                )
-            ]
-        )
+        return parse_ai_response(json.dumps({
+            "decisions": [{
+                "candidate_id": "target_ai",
+                "page_number": 1,
+                "verdict": "adjust_local",
+                "should_sign": True,
+                "should_stamp": True,
+                "should_add_name": True,
+                "name_text": "Венедиктов Р.В.",
+                "signature_bbox": {"x0": 120, "y0": 685, "x1": 320, "y1": 750},
+                "stamp_bbox": {"x0": 80, "y0": 665, "x1": 180, "y1": 765},
+                "name_bbox": {"x0": 390, "y0": 725, "x1": 540, "y1": 750},
+                "confidence": 0.93,
+                "needs_manual_review": False,
+                "reason": "AI selected real signing zone",
+            }],
+        }))
 
     monkeypatch.setattr("app.main.run_ai_analysis", fake_run_ai_analysis)
     monkeypatch.setattr("app.main.should_request_ai_review", lambda **kwargs: True)
@@ -207,7 +199,7 @@ def test_analyze_applies_ai_adjust_local_when_ai_succeeds(tmp_path, monkeypatch)
     placement = app.state.jobs.get(job_id).placements[0]
     assert placement.source == "ai"
     assert placement.signature.bbox.x0 == 120
-    assert placement.name.text == "Венедиктов Р.В."
+    assert placement.name is None
 
 
 def test_ai_accept_local_keeps_local_placement(tmp_path):
@@ -332,7 +324,6 @@ def test_ai_manual_review_can_return_valid_suggested_placement(tmp_path):
                     verdict="manual_review",
                     should_sign=True,
                     should_stamp=True,
-                    should_add_name=False,
                     signature_bbox=BoundingBox(x0=185, y0=680, x1=385, y1=745),
                     stamp_bbox=BoundingBox(x0=120, y0=660, x1=230, y1=770),
                     confidence=0.76,

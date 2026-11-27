@@ -45,7 +45,7 @@ from .ai_analysis import (
     should_request_ai_review,
 )
 from .local_analysis import analyze_pdf
-from .pdf_export import export_jobs
+from .pdf_export import export_jobs, find_unicode_font
 from .preview import render_preview, render_preview_page
 from .repository import JobRepository
 from .storage import get_storage
@@ -199,6 +199,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/apple-touch-icon-precomposed.png", include_in_schema=False)
     def favicon_aliases() -> FileResponse:
         return favicon()
+
+    @app.get("/assets/document-text-font", include_in_schema=False)
+    def document_text_font() -> FileResponse:
+        font = find_unicode_font(shared_only=True)
+        if font is None:
+            raise HTTPException(status_code=404, detail="font not found")
+        return FileResponse(font, media_type="font/ttf", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/legal", tags=["System"], summary="Список правовых документов")
     def legal_documents() -> list[dict[str, str]]:
@@ -590,14 +597,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         current_user: User,
         place_signature: bool,
         place_stamp: bool,
-        add_name_if_missing: bool,
         use_ai: bool,
     ) -> ProcessResponse:
         prune_stale_runtime()
         options = ProcessingOptions(
             place_signature=place_signature,
             place_stamp=place_stamp,
-            add_name_if_missing=add_name_if_missing,
             use_ai=use_ai,
             require_manual_confirmation=False,
         )
@@ -681,7 +686,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         files: list[UploadFile] = File(..., description="PDF-файлы для обработки"),
         place_signature: bool = Form(True, description="Поставить подпись, если найдено место"),
         place_stamp: bool = Form(True, description="Поставить печать, если найдено место"),
-        add_name_if_missing: bool = Form(True, description="Добавить ФИО, если нужно и оно отсутствует"),
+        add_name_if_missing: bool = Form(False, deprecated=True, description="Устаревший параметр. Текст добавляется вручную."),
         use_ai: bool = Form(True, description="Использовать AI-проверку спорных случаев"),
         current_user: User = Depends(get_current_user),
     ) -> ProcessResponse:
@@ -690,7 +695,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             current_user=current_user,
             place_signature=place_signature,
             place_stamp=place_stamp,
-            add_name_if_missing=add_name_if_missing,
             use_ai=use_ai,
         )
         if response.export_id is None:
@@ -720,7 +724,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         files: list[UploadFile] = File(..., description="PDF-файлы для обработки"),
         place_signature: bool = Form(True),
         place_stamp: bool = Form(True),
-        add_name_if_missing: bool = Form(True),
+        add_name_if_missing: bool = Form(False, deprecated=True),
         use_ai: bool = Form(True),
         current_user: User = Depends(get_current_user),
     ) -> FileResponse:
@@ -729,7 +733,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             current_user=current_user,
             place_signature=place_signature,
             place_stamp=place_stamp,
-            add_name_if_missing=add_name_if_missing,
             use_ai=use_ai,
         )
         if response.export_id is None:

@@ -51,7 +51,7 @@ def test_process_api_returns_download_url_and_report(tmp_path):
     assert body["jobs"][0]["filename"] == "one.pdf"
     assert body["jobs"][0]["signed"] is True
     assert body["jobs"][0]["stamped"] is True
-    assert body["jobs"][0]["name_added"] is True
+    assert body["jobs"][0]["name_added"] is False
     assert body["jobs"][0]["placements_count"] >= 1
 
     download = client.get(body["download_url"])

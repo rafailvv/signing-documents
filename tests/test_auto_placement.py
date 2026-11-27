@@ -2,13 +2,12 @@ import fitz
 
 from app.auto_placement import (
     STAMP_SIZE_POINTS,
-    calculate_name_bbox,
     calculate_signature_bbox,
     calculate_stamp_bbox,
     create_auto_placements,
 )
 from app.local_analysis import analyze_pdf
-from app.models import BoundingBox, PageSize, ProcessingOptions
+from app.models import BoundingBox, PageAnalysis, PageSize, ProcessingOptions, SignatureTarget
 from app.pdf_export import find_unicode_font
 from tests.pdf_factory import make_signature_pdf_bytes
 
@@ -105,6 +104,44 @@ def test_stamp_slightly_overlaps_compact_signature_word_line():
     assert 20 <= signature.y1 - stamp.y0 <= 35
 
 
+def test_stamp_moves_left_of_short_cover_approval_line():
+    page_size = PageSize(width=595, height=842)
+    line = BoundingBox(x0=255, y0=249, x1=346, y1=250)
+    signature = calculate_signature_bbox(line, page_size, anchor="Венедиктов Р.В.")
+
+    stamp = calculate_stamp_bbox(
+        signature,
+        page_size,
+        line_bbox=line,
+        anchor="Венедиктов Р.В.",
+    )
+
+    assert stamp.x1 < line.x0
+    assert stamp.x1 > signature.x0
+    assert stamp.y1 < 310
+
+
+def test_stamp_matches_approved_order_position_relative_to_signature():
+    page_size = PageSize(width=595.2, height=841.92)
+    line = BoundingBox(x0=387.30, y0=452.82, x1=464.32, y1=453.82)
+    signature = calculate_signature_bbox(
+        line,
+        page_size,
+        anchor="Венедиктов Р.В.",
+    )
+
+    stamp = calculate_stamp_bbox(
+        signature,
+        page_size,
+        line_bbox=line,
+        anchor="Венедиктов Р.В.",
+    )
+
+    assert abs(stamp.x0 - (signature.x0 - 4.54)) < 0.1
+    assert abs(stamp.y0 - (signature.y0 + 18.71)) < 0.1
+    assert 52 <= signature.y1 - stamp.y0 <= 54
+
+
 def test_stamp_sits_lower_left_for_written_full_name_signature_line():
     page_size = PageSize(width=595.2, height=841.92)
     line = BoundingBox(x0=201.9, y0=569.4, x1=363.8, y1=570.4)
@@ -118,18 +155,7 @@ def test_stamp_sits_lower_left_for_written_full_name_signature_line():
     assert 40 <= signature.y1 - stamp.y0 <= 55
 
 
-def test_name_bbox_is_large_enough_for_default_name():
-    page_size = PageSize(width=595, height=842)
-    signature = BoundingBox(x0=245, y0=679, x1=415, y1=734)
-
-    name = calculate_name_bbox(signature, page_size)
-
-    assert name.x1 - name.x0 >= 180
-    assert name.y1 - name.y0 >= 28
-    assert name.x1 <= page_size.width
-
-
-def test_create_auto_placement_adds_name_when_full_name_missing(tmp_path):
+def test_create_auto_placement_skips_missing_name_even_with_legacy_option(tmp_path):
     pdf_path = tmp_path / "director.pdf"
     pdf_path.write_bytes(
         make_signature_pdf_bytes(
@@ -153,8 +179,7 @@ def test_create_auto_placement_adds_name_when_full_name_missing(tmp_path):
     assert placement.source == "auto"
     assert placement.signature is not None
     assert placement.stamp is not None
-    assert placement.name is not None
-    assert placement.name.text == "Венедиктов Р.В."
+    assert placement.name is None
 
 
 def test_create_auto_placement_does_not_duplicate_existing_full_name(tmp_path):
@@ -280,3 +305,37 @@ def test_create_auto_placement_respects_signature_and_stamp_options(tmp_path):
     assert placements[0].signature is None
     assert placements[0].stamp is not None
     assert placements[0].name is None
+
+
+def test_clean_cover_target_suppresses_ambiguous_secondary_match():
+    page_size = PageSize(width=595, height=842)
+    clean_target = SignatureTarget(
+        candidate_id="cover",
+        page_number=1,
+        line_bbox=BoundingBox(x0=255, y0=249, x1=346, y1=250),
+        context_bbox=BoundingBox(x0=205, y0=199, x1=396, y1=300),
+        anchor="Венедиктов Р.В.",
+        reason="line_near_venediktov",
+        confidence=0.9,
+        warnings=[],
+    )
+    incidental_target = SignatureTarget(
+        candidate_id="table",
+        page_number=53,
+        line_bbox=BoundingBox(x0=85, y0=301, x1=553, y1=302),
+        context_bbox=BoundingBox(x0=35, y0=251, x1=595, y1=352),
+        anchor="подпись",
+        reason="line_near_signature_word",
+        confidence=0.78,
+        warnings=["ambiguous_multiple_lines"],
+    )
+    analyses = [
+        PageAnalysis(page_number=1, page_size=page_size, candidates=[clean_target]),
+        PageAnalysis(page_number=53, page_size=page_size, candidates=[incidental_target]),
+    ]
+
+    placements = create_auto_placements(analyses, ProcessingOptions(use_ai=False))
+
+    assert [placement.page_number for placement in placements] == [1]
+    assert placements[0].confidence == 0.9
+    assert not placements[0].needs_manual_review

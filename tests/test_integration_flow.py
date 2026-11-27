@@ -62,16 +62,29 @@ def test_full_upload_analyze_preview_placement_export_flow(tmp_path):
     assert placement["source"] == "auto"
     assert placement["signature"] is not None
     assert placement["stamp"] is not None
-    assert placement["name"]["text"] == "Венедиктов Р.В."
+    assert placement["name"] is None
 
     placement["signature"]["bbox"]["x0"] += 5
     placement["signature"]["bbox"]["x1"] += 5
+    manual_text = {
+        "placement_id": "manual_note",
+        "page_number": 1,
+        "confidence": 1,
+        "needs_manual_review": False,
+        "name": {
+            "text": "Согласовано",
+            "bbox": {"x0": 80, "y0": 230, "x1": 280, "y1": 266},
+            "font_size": 22,
+            "color": "#245488",
+        },
+    }
     save = client.post(
         f"/placement/{job_id}",
-        json={"placements": [placement], "confirmed_by_user": True},
+        json={"placements": [placement, manual_text], "confirmed_by_user": True},
     )
     assert save.status_code == 200
     assert save.json()["confirmed_by_user"] is True
+    assert client.get(f"/preview/{job_id}").json()["placements"][1]["name"]["font_size"] == 22
 
     export = client.post("/export", json={"job_ids": [job_id]})
     assert export.status_code == 200
@@ -84,7 +97,17 @@ def test_full_upload_analyze_preview_placement_export_flow(tmp_path):
     with fitz.open(stream=download.content, filetype="pdf") as document:
         assert document.page_count == 1
         page = document[0]
-        assert "Венедиктов" in page.get_text()
+        assert "Венедиктов" not in page.get_text()
+        span = next(
+            span
+            for block in page.get_text("dict")["blocks"]
+            for line in block.get("lines", [])
+            for span in line["spans"]
+            if span["text"] == "Согласовано"
+        )
+        assert span["size"] == 22
+        assert span["color"] == 0x245488
+        assert span["bbox"][0] == 80
         assert len(page.get_images(full=True)) >= 2
 
     job = app.state.jobs.get(job_id)

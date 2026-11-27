@@ -13,7 +13,6 @@ from .models import (
     AnalyzeJobResult,
     BoundingBox,
     ImageOverlay,
-    NameOverlay,
     PageAnalysis,
     PageSize,
     Placement,
@@ -58,15 +57,10 @@ AI_DECISION_SCHEMA: dict[str, Any] = {
                     },
                     "should_sign": {"type": "boolean"},
                     "should_stamp": {"type": "boolean"},
-                    "should_add_name": {"type": "boolean"},
-                    "name_text": {"type": ["string", "null"]},
                     "signature_bbox": {
                         "anyOf": [{"$ref": "#/$defs/bbox"}, {"type": "null"}]
                     },
                     "stamp_bbox": {
-                        "anyOf": [{"$ref": "#/$defs/bbox"}, {"type": "null"}]
-                    },
-                    "name_bbox": {
                         "anyOf": [{"$ref": "#/$defs/bbox"}, {"type": "null"}]
                     },
                     "confidence": {"type": "number", "minimum": 0, "maximum": 1},
@@ -79,11 +73,8 @@ AI_DECISION_SCHEMA: dict[str, Any] = {
                     "verdict",
                     "should_sign",
                     "should_stamp",
-                    "should_add_name",
-                    "name_text",
                     "signature_bbox",
                     "stamp_bbox",
-                    "name_bbox",
                     "confidence",
                     "needs_manual_review",
                     "reason",
@@ -108,7 +99,7 @@ AI_DECISION_SCHEMA: dict[str, Any] = {
 }
 
 
-SYSTEM_PROMPT = """You review local placement decisions for a handwritten signature, company stamp, and optional signer name on Russian PDF documents.
+SYSTEM_PROMPT = """You review local placement decisions for a handwritten signature and company stamp on Russian PDF documents.
 
 Return decisions only for real signing zones. Do not sign a document just because a name appears in body text.
 Use candidates, word coordinates, line coordinates, and cropped images. Coordinates are PDF points.
@@ -127,7 +118,7 @@ Distinguish:
 - "Венедиктов Р.В." only in ordinary paragraph text: not automatically signable.
 - "Генеральный директор" near an empty signature line: signable for default signer.
 - signature and stamp may be separate if "М.П." or "печать" indicates a stamp area.
-- if full name is missing near the signature and default signer is required, add "Венедиктов Р.В.".
+Place only the signature and stamp. Use existing names as anchors.
 """
 
 
@@ -214,14 +205,14 @@ def build_ai_context(
     included_pages = [analysis.page_number for analysis in selected_analyses]
     total = total_pages or len(analyses)
     return {
-        "task": "Review local signature/stamp/name placements.",
+        "task": "Review local signature and stamp placements.",
         "default_signer_name": "Венедиктов Р.В.",
         "document_summary": {
             "total_pages": total,
             "included_pages": included_pages,
             "omitted_pages_count": max(0, total - len(included_pages)),
         },
-        "options": options.model_dump(),
+        "options": options.model_dump(exclude={"add_name_if_missing"}),
         "local_placements": [
             placement.model_dump(mode="json")
             for placement in (local_placements or [])[:MAX_LOCAL_PLACEMENTS]
@@ -365,7 +356,6 @@ def normalize_ai_payload(payload: Any) -> Any:
         for bbox_field, flag_field in (
             ("signature_bbox", "should_sign"),
             ("stamp_bbox", "should_stamp"),
-            ("name_bbox", "should_add_name"),
         ):
             bbox = decision.get(bbox_field)
             if bbox is None or valid_bbox_payload(bbox):
@@ -527,20 +517,13 @@ def has_risky_warnings(warnings) -> bool:
 def placement_from_decision(decision: AIPlacementDecision) -> Placement | None:
     signature = None
     stamp = None
-    name = None
 
     if decision.should_sign and decision.signature_bbox is not None:
         signature = ImageOverlay(enabled=True, bbox=decision.signature_bbox)
     if decision.should_stamp and decision.stamp_bbox is not None:
         stamp = ImageOverlay(enabled=True, bbox=decision.stamp_bbox)
-    if decision.should_add_name and decision.name_bbox is not None:
-        name = NameOverlay(
-            enabled=True,
-            text=decision.name_text or "Венедиктов Р.В.",
-            bbox=decision.name_bbox,
-        )
 
-    if not any((signature, stamp, name)):
+    if signature is None and stamp is None:
         return None
 
     return Placement(
@@ -548,7 +531,6 @@ def placement_from_decision(decision: AIPlacementDecision) -> Placement | None:
         page_number=decision.page_number,
         signature=signature,
         stamp=stamp,
-        name=name,
         confidence=decision.confidence,
         needs_manual_review=decision.needs_manual_review,
         source="ai",
@@ -592,12 +574,6 @@ def validate_ai_placement(
             if overlap_width < 5:
                 return "stamp_not_overlapping_signature"
 
-        if placement.name is not None:
-            overlap = overlap_area(stamp, placement.name.bbox)
-            name_area = area(placement.name.bbox)
-            if name_area and overlap / name_area > 0.1:
-                return "stamp_covers_name"
-
     return None
 
 
@@ -607,27 +583,11 @@ def placement_bboxes(placement: Placement) -> list[BoundingBox]:
         bboxes.append(placement.signature.bbox)
     if placement.stamp is not None:
         bboxes.append(placement.stamp.bbox)
-    if placement.name is not None:
-        bboxes.append(placement.name.bbox)
     return bboxes
 
 
 def bbox_inside_page(bbox: BoundingBox, page_size: PageSize) -> bool:
     return bbox.x0 >= 0 and bbox.y0 >= 0 and bbox.x1 <= page_size.width and bbox.y1 <= page_size.height
-
-
-def area(bbox: BoundingBox) -> float:
-    return max(0, bbox.x1 - bbox.x0) * max(0, bbox.y1 - bbox.y0)
-
-
-def overlap_area(left: BoundingBox, right: BoundingBox) -> float:
-    x0 = max(left.x0, right.x0)
-    y0 = max(left.y0, right.y0)
-    x1 = min(left.x1, right.x1)
-    y1 = min(left.y1, right.y1)
-    if x1 <= x0 or y1 <= y0:
-        return 0
-    return (x1 - x0) * (y1 - y0)
 
 
 def is_near(a: BoundingBox, b: BoundingBox, padding: float = 0) -> bool:

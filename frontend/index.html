@@ -2,7 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Подписание PDF-документов</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
@@ -28,8 +28,6 @@
         --accent-strong: #6f52e8;
         --accent-soft: rgba(143, 106, 255, 0.1);
         --text-soft: #7d729f;
-        --warning: #fff1b8;
-        --warning-border: #e0b12c;
         --danger: #b42318;
         --success: #17803d;
       }
@@ -127,7 +125,6 @@
       .panel,
       .document-card,
       .upload-zone,
-      .notice,
       .editor-tools {
         position: relative;
         z-index: 1;
@@ -435,6 +432,8 @@
       }
 
       .editor-column > .panel {
+        display: flex;
+        flex-direction: column;
         height: 100%;
         min-height: 0;
         overflow: hidden;
@@ -634,19 +633,6 @@
         font-size: 0.95rem;
       }
 
-      .notice {
-        padding: 13px 16px;
-        margin-bottom: 14px;
-        border-color: var(--warning-border);
-        background: var(--warning);
-        color: #573b00;
-      }
-
-      .notice strong {
-        display: block;
-        margin-bottom: 2px;
-      }
-
       .editor-empty {
         min-height: 520px;
         display: grid;
@@ -698,7 +684,7 @@
 
       .editor-header {
         display: grid;
-        grid-template-columns: minmax(180px, 1fr) auto minmax(max-content, auto);
+        grid-template-columns: minmax(0, 1fr) auto minmax(max-content, auto);
         align-items: center;
         gap: 12px;
         margin-bottom: 14px;
@@ -744,7 +730,11 @@
         justify-content: flex-end;
       }
 
-      .mobile-editor-actions {
+      .mobile-document-heading,
+      .mobile-empty-upload,
+      .mobile-tool-icon,
+      .mobile-settings-actions,
+      #confirm-doc-mobile {
         display: none;
       }
 
@@ -757,7 +747,7 @@
         grid-template-columns: minmax(0, 1fr) 280px;
         gap: 16px;
         align-items: start;
-        height: calc(100% - 62px);
+        flex: 1 1 auto;
         min-height: 0;
       }
 
@@ -796,10 +786,6 @@
         margin: 0;
         overflow: hidden;
         box-shadow: 0 24px 72px rgba(20, 14, 38, 0.22);
-      }
-
-      .editor-column.fullscreen-mode .editor-grid {
-        height: calc(100% - 62px);
       }
 
       .editor-column.fullscreen-mode .pages {
@@ -901,14 +887,116 @@
         pointer-events: none;
       }
 
+      @font-face {
+        font-family: "Document Text";
+        src: url("/assets/document-text-font") format("truetype"), local("Arial");
+        font-display: swap;
+      }
+
+      .page-canvas {
+        container-type: inline-size;
+      }
+
+      .placing-text .page-canvas,
+      .placing-text .page-canvas .overlay {
+        cursor: crosshair;
+      }
+
+      #add-text[aria-pressed="true"] {
+        background: #9c78ff;
+        border-color: #9c78ff;
+        color: #ffffff;
+      }
+
+      .text-placement-hint,
+      .text-toolbar {
+        padding: 8px 12px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: #faf8ff;
+        font-size: 0.9rem;
+      }
+
+      .text-placement-hint {
+        grid-column: 1 / -1;
+        margin: 0;
+        color: #4e388d;
+      }
+
+      .text-toolbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      #edit-text {
+        grid-column: 1 / -1;
+      }
+
+      .text-toolbar label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .text-toolbar input {
+        width: 3.4rem;
+        height: 34px;
+        padding: 4px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: white;
+        font: inherit;
+      }
+
+      .text-toolbar input[type="color"] {
+        width: 34px;
+        cursor: pointer;
+      }
+
+      .text-toolbar button {
+        min-height: 34px;
+        padding: 4px 10px;
+      }
+
+      #delete-text-mobile {
+        display: none;
+      }
+
       .text-overlay {
         display: flex;
         align-items: center;
-        padding: 2px 4px;
-        font-size: 14px;
-        line-height: 1.1;
-        color: #111827;
-        background: rgba(255, 255, 255, 0.18);
+        border: 0;
+        font: 400 var(--pdf-font-size) / 1 "Document Text", Arial, sans-serif;
+        white-space: pre;
+      }
+
+      .text-overlay.selected {
+        outline: 1px solid #9c78ff;
+        outline-offset: 1px;
+        z-index: 1;
+      }
+
+      .text-overlay > span {
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .text-overlay input {
+        width: 100%;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        font: inherit;
+        color: inherit;
+      }
+
+      .text-overlay input::placeholder {
+        color: #685c86;
       }
 
       .resize-handle {
@@ -980,18 +1068,35 @@
         position: fixed;
         right: 20px;
         bottom: 20px;
-        z-index: 50;
+        z-index: 2200;
+        width: max-content;
         max-width: min(420px, calc(100vw - 40px));
         padding: 13px 16px;
         border: 1px solid var(--border);
         border-radius: 18px;
         background: #ffffff;
         color: #241b43;
-        display: none;
+        box-shadow: 0 8px 24px rgba(36, 27, 67, 0.14);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translateX(24px);
+        transition: opacity 220ms ease, transform 220ms ease, visibility 0s 220ms;
       }
 
       .toast.show {
-        display: block;
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(0);
+        transition-delay: 0s;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .toast,
+        .toast.show {
+          transform: none;
+          transition: none;
+        }
       }
 
       .hidden {
@@ -1215,7 +1320,6 @@
 
         .editor-grid {
           grid-template-columns: 1fr;
-          height: auto;
         }
 
         .editor-tools {
@@ -1262,79 +1366,86 @@
       }
 
       @media (max-width: 760px) {
-        html,
-        body {
-          min-height: 100%;
-        }
-
-        body {
-          background: #faf8ff;
-        }
-
         .app-shell {
           height: 100dvh;
-          min-height: 100dvh;
-          padding: 10px;
-          overflow-x: hidden;
-          overflow-y: auto;
+          padding: 0;
+          overflow: hidden;
+          background: #f0edf7;
         }
 
-        .ambient {
-          opacity: 0.34;
+        .ambient,
+        .brand,
+        .user-actions,
+        #download-all,
+        #logout {
+          display: none;
         }
 
         .topbar {
-          position: sticky;
-          top: 8px;
           z-index: 80;
           display: grid;
           grid-template-columns: minmax(0, 1fr) auto;
           align-items: center;
-          margin-bottom: 10px;
-          padding: 14px;
-          border-radius: 22px;
-          gap: 10px;
+          gap: 4px;
+          min-height: 60px;
+          flex: 0 0 auto;
+          margin: 0;
+          padding: max(6px, env(safe-area-inset-top)) 6px 6px 14px;
+          border: 0;
+          border-bottom: 1px solid #e7e1ef;
+          border-radius: 0;
+          background: #ffffff;
         }
 
-        .brand-title {
-          font-size: 1.24rem;
-        }
-
-        .brand-subtitle {
-          display: none;
-        }
-
-        .topbar-actions {
+        .mobile-document-heading {
           display: grid;
-          grid-template-columns: auto auto;
-          gap: 7px;
-          align-items: center;
-          justify-content: end;
-          width: auto;
+          gap: 2px;
+          min-width: 0;
         }
 
-        .user-actions,
-        .user-login {
-          display: none;
-        }
-
-        .topbar-actions button {
-          min-height: 42px;
-          padding: 9px 12px;
-          border-radius: 15px;
+        #mobile-document-title {
+          overflow: hidden;
+          color: #241b43;
+          font-size: 0.94rem;
+          line-height: 1.25;
+          text-overflow: ellipsis;
           white-space: nowrap;
         }
 
-        .topbar-actions .icon-button {
-          width: 42px;
-          min-width: 42px;
-          height: 42px;
-          min-height: 42px;
-          padding: 0;
+        #mobile-document-meta {
+          color: #605575;
+          font-size: 0.75rem;
         }
 
-        #download-all {
-          display: none;
+        .topbar-actions,
+        .mobile-file-actions {
+          display: flex;
+          flex-wrap: nowrap;
+          align-items: center;
+          gap: 0;
+        }
+
+        .topbar-actions .icon-button {
+          flex: 0 0 44px;
+          width: 44px;
+          min-width: 44px;
+          height: 44px;
+          min-height: 44px;
+          padding: 0;
+          border: 0;
+          border-radius: 9px;
+          background: transparent;
+          color: #342650;
+        }
+
+        .topbar-actions .icon-button:active,
+        .app-shell.documents-open .mobile-documents-toggle {
+          background: #f0eafa;
+        }
+
+        #mobile-download-all .button-spinner {
+          border-color: #e4d9f9;
+          border-top-color: #7653bf;
         }
 
         .settings-wrap {
@@ -1343,399 +1454,306 @@
 
         .settings-menu {
           position: fixed;
-          left: 10px;
-          right: 10px;
-          top: 84px;
+          inset: 60px 0 auto;
           width: auto;
-          max-height: calc(100vh - 104px);
-          max-height: calc(100dvh - 104px - env(safe-area-inset-bottom));
-          overflow-y: auto;
-          border-radius: 22px;
-          z-index: 120;
-          box-shadow: 0 18px 50px rgba(36, 27, 67, 0.16);
+          max-height: calc(100dvh - 60px - env(safe-area-inset-bottom));
+          padding: 14px;
+          border: 0;
+          border-bottom: 1px solid #e7e1ef;
+          border-radius: 0;
+          box-shadow: 0 10px 24px rgba(36, 27, 67, 0.12);
+        }
+
+        .mobile-settings-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
         }
 
         .workspace {
-          display: grid;
-          grid-template-rows: auto minmax(0, 1fr);
-          gap: 10px;
-          height: calc(100dvh - 94px);
+          display: flex;
+          flex: 1 1 0;
+          flex-direction: column;
           min-height: 0;
-          max-width: none;
         }
 
         .left-column {
-          overflow: visible;
-        }
-
-        .left-column .panel {
-          margin-bottom: 10px;
-        }
-
-        .left-column {
-          display: grid;
-          gap: 10px;
-        }
-
-        .upload-zone {
-          min-height: 132px;
-          padding: 16px;
-          gap: 9px;
-          border-radius: 22px;
-        }
-
-        .upload-icon {
-          width: 44px;
-          height: 44px;
-          border-radius: 16px;
-        }
-
-        .upload-title {
-          font-size: 1rem;
-          line-height: 1.2;
-        }
-
-        .upload-subtitle {
-          display: none;
-        }
-
-        .app-shell.has-documents .left-column {
-          grid-template-rows: auto auto;
-        }
-
-        .app-shell.has-documents .upload-zone {
-          min-height: 62px;
+          position: absolute;
+          inset: 0 0 auto;
+          z-index: 60;
+          height: auto;
           display: block;
-          padding: 10px;
-        }
-
-        .app-shell.has-documents .upload-icon,
-        .app-shell.has-documents .upload-title,
-        .app-shell.has-documents .upload-subtitle {
-          display: none;
-        }
-
-        .app-shell.has-documents .mobile-file-actions {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) 46px;
-          gap: 8px;
-          width: 100%;
-        }
-
-        .mobile-file-actions button {
-          min-width: 0;
-          min-height: 42px;
-          padding: 8px 10px;
-          border-radius: 15px;
-          white-space: nowrap;
-        }
-
-        .mobile-file-actions .secondary-button {
-          background: rgba(255, 255, 255, 0.75);
-        }
-
-        .mobile-documents-toggle {
           padding: 0;
         }
 
-        .mobile-documents-toggle svg {
-          width: 21px;
-          height: 21px;
+        .left-column > :first-child,
+        .documents-panel {
+          display: none;
         }
 
-        .app-shell.documents-open .mobile-documents-toggle {
-          border-color: rgba(143, 106, 255, 0.55);
-          background: var(--accent-soft);
-          color: var(--accent-strong);
-        }
-
-        .app-shell.has-documents.documents-collapsed .documents-panel {
-          max-height: 0;
+        .documents-open .documents-panel {
+          display: block;
+          max-height: min(60dvh, 360px);
           margin: 0;
-          padding-top: 0;
-          padding-bottom: 0;
-          overflow: hidden;
-          opacity: 0;
-          transform: translateY(-6px);
-          border-color: transparent;
-          pointer-events: none;
-        }
-
-        .app-shell.has-documents.documents-open .documents-panel {
-          max-height: 168px;
-          overflow: hidden;
-          opacity: 1;
-          transform: translateY(0);
+          padding: 14px;
+          border: 0;
+          border-bottom: 1px solid #e7e1ef;
+          border-radius: 0;
+          background: #ffffff;
+          box-shadow: 0 10px 24px rgba(36, 27, 67, 0.12);
         }
 
         .document-list {
           display: flex;
-          align-items: flex-start;
-          flex: 0 0 auto;
-          gap: 10px;
+          gap: 8px;
           overflow-x: auto;
           overflow-y: hidden;
-          overscroll-behavior-x: contain;
           scroll-snap-type: x proximity;
-          padding: 1px 2px 7px;
-          margin: 0 -2px;
-        }
-
-        .document-list::-webkit-scrollbar {
-          display: none;
         }
 
         .document-card {
-          flex: 0 0 218px;
+          flex: 0 0 min(82vw, 290px);
           scroll-snap-align: start;
-          height: 76px;
-          min-height: 76px;
-          max-height: 76px;
-          padding: 12px;
-          border-radius: 20px;
+          min-height: 58px;
+          padding: 10px;
+          border: 0;
+          border-radius: 8px;
         }
 
         .status-pill {
-          min-height: 26px;
-          padding: 4px 8px;
-          font-size: 0.78rem;
-        }
-
-        .editor-empty,
-        .editor-loading {
-          min-height: 260px;
-          border-radius: 22px;
-        }
-
-        .loader-ring {
-          width: 54px;
-          height: 54px;
-        }
-
-        .notice {
-          margin: 0 0 10px;
-          padding: 10px 12px;
-          border-radius: 18px;
-          font-size: 0.9rem;
-        }
-
-        .notice span {
-          display: none;
-        }
-
-        .editor-column > .panel {
-          height: 100%;
-          min-height: 0;
-          overflow: hidden;
-          padding: 8px;
-          padding-bottom: 0;
-          border-radius: 22px;
+          padding: 4px 7px;
+          font-size: 0.72rem;
         }
 
         .editor-column {
+          flex: 1 1 0;
+          min-height: 0;
+        }
+
+        .editor-column > .panel,
+        .editor-column.fullscreen-mode > .panel {
           height: 100%;
-          min-height: 0;
-        }
-
-        .editor-column.needs-review-notice > .panel {
-          height: calc(100% - 48px);
-        }
-
-        .editor-header {
-          position: relative;
-          top: auto;
-          z-index: 35;
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          align-items: center;
-          gap: 8px;
-          padding: 2px 0 8px;
-          margin-bottom: 8px;
-          background: transparent;
-          backdrop-filter: none;
-        }
-
-        .editor-title {
-          font-size: 1.12rem;
-          line-height: 1.2;
-        }
-
-        .editor-title-row {
-          gap: 8px;
-        }
-
-        .fullscreen-button {
-          width: 42px;
-          min-width: 42px;
-          min-height: 42px;
-          justify-self: end;
-        }
-
-        .editor-actions {
-          display: contents;
-          min-width: 0;
-        }
-
-        .add-actions {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          grid-column: 1 / -1;
-          gap: 8px;
-        }
-
-        .add-actions button,
-        .finish-actions button {
-          min-height: 44px;
-          padding: 9px 10px;
-          border-radius: 15px;
-        }
-
-        .editor-grid {
-          display: block;
-          height: calc(100% - 124px);
-          min-height: 0;
-        }
-
-        .pages {
-          display: grid;
-          gap: 14px;
-          height: calc(100% - 172px);
-          min-height: 140px;
-          max-height: none;
-          overflow-y: auto;
-          overscroll-behavior: contain;
-          padding: 0 0 8px;
-          align-content: start;
-        }
-
-        .page {
-          width: 100%;
-        }
-
-        .page-number {
-          padding-left: 2px;
-          font-size: 0.84rem;
-        }
-
-        .page-canvas,
-        .page-image {
-          border-radius: 14px;
-        }
-
-        .overlay {
-          border-width: 2px;
-        }
-
-        .overlay.selected {
-          box-shadow: 0 0 0 4px rgba(143, 106, 255, 0.2);
-        }
-
-        .resize-handle {
-          right: -12px;
-          bottom: -12px;
-          width: 26px;
-          height: 26px;
-          border-width: 3px;
-          box-shadow: 0 4px 12px rgba(36, 27, 67, 0.16);
-        }
-
-        .finish-actions {
-          display: none;
-        }
-
-        .mobile-editor-actions {
-          position: static;
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 6px;
-          margin-top: 6px;
+          margin: 0;
           padding: 0;
+          overflow: hidden;
           border: 0;
           border-radius: 0;
           background: transparent;
           box-shadow: none;
-          backdrop-filter: none;
+        }
+
+        .editor-empty,
+        .editor-loading {
+          min-height: 0;
+        }
+
+        .editor-empty > div,
+        .editor-loading > div {
+          padding: 24px;
+        }
+
+        .editor-empty > .desktop-empty-copy {
+          display: none;
+        }
+
+        .mobile-empty-upload {
+          display: inline-flex;
+          margin: 0 16px;
+          background: #9c78ff;
+        }
+
+        .editor-title-row,
+        .fullscreen-button,
+        .finish-actions {
+          display: none;
+        }
+
+        .editor-header,
+        .editor-actions,
+        .editor-grid {
+          display: contents;
+        }
+
+        .text-placement-hint {
+          order: 0;
+          padding: 8px 14px;
+          border: 0;
+          border-radius: 0;
+          background: #f7f2ff;
+          font-size: 0.84rem;
+          text-align: center;
+        }
+
+        .pages {
+          order: 1;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          align-content: start;
+          gap: 12px;
+          height: auto;
+          min-height: 0;
+          flex: 1 1 auto;
+          padding: 8px 6px 16px;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+
+        .page {
+          width: min(100%, 660px);
+        }
+
+        .page-number {
+          margin: 0 0 5px 3px;
+          font-size: 0.72rem;
+        }
+
+        .page-canvas,
+        .page-image {
+          border: 0;
+          border-radius: 0;
+        }
+
+        .page-canvas {
+          box-shadow: 0 1px 3px rgba(36, 27, 67, 0.12);
+        }
+
+        .overlay.selected {
+          box-shadow: 0 0 0 2px rgba(156, 120, 255, 0.24);
+        }
+
+        .resize-handle {
+          right: -9px;
+          bottom: -9px;
+          width: 20px;
+          height: 20px;
+          border-width: 2px;
         }
 
         .editor-tools {
-          position: relative;
-          bottom: auto;
-          z-index: 35;
-          max-height: none;
-          overflow: visible;
-          margin-top: 8px;
-          padding: 8px;
-          border-radius: 22px;
-          box-shadow: 0 16px 42px rgba(36, 27, 67, 0.14);
+          order: 2;
+          position: static;
+          padding: 0 8px;
+          border: 0;
+          border-top: 1px solid #e7e1ef;
+          border-radius: 0;
+          background: #ffffff;
         }
 
-        .selected-name {
-          min-height: 0;
-          margin-bottom: 5px;
-          font-size: 0.84rem;
-          font-weight: 750;
+        .editor-column:not(.has-selection) .editor-tools,
+        .text-selected .tool-group,
+        .selected-name,
+        #restore-auto,
+        details.tech-details {
+          display: none;
         }
 
         .tool-group {
-          grid-template-columns: 1fr 1fr;
-          gap: 6px;
-          margin-bottom: 0;
+          display: flex;
+          justify-content: center;
+          gap: 4px;
+          margin: 0;
+          padding: 4px 0;
         }
 
         .size-row {
           display: contents;
         }
 
-        .tool-group button {
-          min-height: 34px;
-          padding: 6px 8px;
-          border-radius: 14px;
-          font-size: 0.86rem;
+        .tool-group button,
+        .text-toolbar button {
+          width: auto;
+          min-height: 44px;
+          padding: 5px 8px;
+          border: 0;
+          background: transparent;
+          font-size: 0.85rem;
         }
 
-        .mobile-editor-actions button {
-          min-height: 38px;
-          padding: 7px 10px;
-          border-radius: 15px;
-          font-size: 0.88rem;
+        .text-toolbar {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 0 4px;
+          min-height: 48px;
+          margin: 0;
+          padding: 1px 0;
+          border: 0;
+          border-radius: 0;
+          background: transparent;
+          font-size: 0.82rem;
         }
 
-        details.tech-details {
+        .text-toolbar label {
+          gap: 4px;
+        }
+
+        #text-size {
+          width: 2.8rem;
+          border: 0;
+          background: #f4f0f8;
+          font-size: 16px;
+        }
+
+        #text-color {
+          width: 38px;
+          border: 0;
+        }
+
+        #delete-text-mobile {
+          display: inline-flex;
+          width: 44px;
+        }
+
+        .add-actions {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr)) 54px;
+          align-items: center;
+          order: 3;
+          flex: 0 0 auto;
+          gap: 0;
+          padding: 5px 8px max(5px, env(safe-area-inset-bottom));
+          border-top: 1px solid #e7e1ef;
+          background: #ffffff;
+        }
+
+        .add-actions > button {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          min-height: 48px;
+          min-width: 0;
+          padding: 3px 1px;
+          border: 0;
+          border-radius: 9px;
+          background: transparent;
+          color: #382565;
+          font-size: 0.75rem;
+        }
+
+        .add-actions .icon {
           display: none;
         }
 
+        .add-actions .mobile-tool-icon,
+        #confirm-doc-mobile .icon {
+          display: block;
+          width: 22px;
+          height: 22px;
+        }
+
+        #confirm-doc-mobile {
+          display: flex;
+          justify-self: center;
+          width: 44px;
+          min-height: 44px;
+          background: #9c78ff;
+          color: #ffffff;
+        }
+
         .toast {
-          left: 10px;
-          right: 10px;
-          bottom: max(12px, env(safe-area-inset-bottom));
-          max-width: none;
-          border-radius: 18px;
-        }
-
-        .editor-column.fullscreen-mode {
-          inset: 6px;
-          border-radius: 22px;
-        }
-
-        .editor-column.fullscreen-mode > .panel {
-          padding: 8px;
-          padding-bottom: 0;
-        }
-
-        .editor-column.fullscreen-mode .editor-header {
-          top: 0;
-        }
-
-        .editor-column.fullscreen-mode .editor-grid {
-          height: calc(100% - 124px);
-        }
-
-        .editor-column.fullscreen-mode .pages {
-          height: calc(100% - 172px);
-          min-height: 140px;
-          max-height: none;
-          overflow-y: auto;
-          padding-bottom: 8px;
+          right: 12px;
+          bottom: calc(68px + env(safe-area-inset-bottom));
+          max-width: calc(100vw - 24px);
         }
 
         .auth-screen {
@@ -1827,7 +1845,22 @@
           <h1 class="brand-title">Подписание документов</h1>
           <p class="brand-subtitle">Загрузите PDF, проверьте расположение подписи и скачайте готовые файлы</p>
         </div>
+        <div class="mobile-document-heading">
+          <strong id="mobile-document-title">Подписание</strong>
+          <span id="mobile-document-meta" class="hidden"></span>
+        </div>
         <div class="topbar-actions">
+          <div class="mobile-file-actions" aria-label="Действия с документами">
+            <button id="mobile-upload" class="icon-button" type="button" aria-label="Загрузить PDF" title="Загрузить PDF">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button id="mobile-documents-toggle" class="icon-button mobile-documents-toggle" type="button" aria-label="Документы" aria-expanded="false" aria-controls="documents-panel" title="Документы">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h7l5 5v13H7V3Zm7 0v5h5m-9 5h6m-6 4h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button id="mobile-download-all" class="icon-button" type="button" aria-label="Скачать все PDF" title="Скачать все PDF" disabled>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m-5-5 5 5 5-5M4 16v4h16v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
           <button id="download-all" class="primary-button" type="button" disabled>Скачать готовые PDF</button>
           <div class="user-actions">
             <span id="user-login" class="user-login"></span>
@@ -1872,6 +1905,10 @@
                   <span></span>
                 </label>
               </div>
+              <div class="settings-section mobile-settings-actions">
+                <button id="restore-auto-mobile" class="asset-action hidden" type="button">Восстановить подпись и печать</button>
+                <button id="logout-mobile" class="asset-action" type="button">Выйти</button>
+              </div>
               <div class="settings-section">
                 <div class="settings-title">Правовые документы</div>
                 <div class="legal-links">
@@ -1903,16 +1940,6 @@
                 </svg>
               </div>
               <p class="upload-title">Перетащите PDF сюда или выберите файлы</p>
-              <div class="mobile-file-actions" aria-label="Действия с документами">
-                <button id="mobile-download-all" class="primary-button" type="button" disabled>Скачать все PDF</button>
-                <button id="mobile-documents-toggle" class="icon-button mobile-documents-toggle" type="button" aria-label="Документы" aria-expanded="false" title="Документы">
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M7 3h7l5 5v13H7V3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-                    <path d="M14 3v5h5" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-                    <path d="M9 13h6M9 17h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                  </svg>
-                </button>
-              </div>
               <input id="files" class="hidden-input" type="file" accept="application/pdf,.pdf" multiple />
             </div>
           </section>
@@ -1927,7 +1954,7 @@
 
         <section id="editor" class="editor-column">
           <div class="panel editor-empty">
-            <div>
+            <div class="desktop-empty-copy">
               <div class="upload-icon" style="margin: 0 auto 14px;">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M7 3h7l5 5v13H7V3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
@@ -1937,11 +1964,12 @@
               <h2 class="panel-title">Выберите документ</h2>
               <p class="muted">После загрузки мы сами найдем место подписи и покажем результат здесь</p>
             </div>
+            <button type="button" class="primary-button mobile-empty-upload" id="mobile-empty-upload">Загрузить PDF</button>
           </div>
         </section>
       </div>
 
-      <div id="toast" class="toast"></div>
+      <div id="toast" class="toast" role="status"></div>
       <input id="signature-file" class="hidden-input" type="file" accept="image/png,.png" />
       <input id="stamp-file" class="hidden-input" type="file" accept="image/png,.png" />
     </main>
@@ -1975,6 +2003,10 @@
       const downloadAllEl = document.querySelector("#download-all");
       const mobileDownloadAllEl = document.querySelector("#mobile-download-all");
       const mobileDocumentsToggleEl = document.querySelector("#mobile-documents-toggle");
+      const mobileDocumentTitleEl = document.querySelector("#mobile-document-title");
+      const mobileDocumentMetaEl = document.querySelector("#mobile-document-meta");
+      const restoreAutoMobileEl = document.querySelector("#restore-auto-mobile");
+      const mobileLayout = window.matchMedia("(max-width: 760px)");
       const userLoginEl = document.querySelector("#user-login");
       const uploadSignatureEl = document.querySelector("#upload-signature");
       const uploadStampEl = document.querySelector("#upload-stamp");
@@ -1991,7 +2023,12 @@
       let currentPreview = null;
       let currentItems = [];
       let autoItems = [];
+      const draftItemsById = new Map();
       let selectedOverlay = null;
+      let placingText = false;
+      let editingText = false;
+      const defaultTextSize = 14;
+      const textMeasure = document.createElement("canvas").getContext("2d");
       let mode = "both";
       let analysisById = new Map();
       let analyzingJobIds = new Set();
@@ -2023,6 +2060,9 @@
       };
 
       const icons = {
+        signature: '<svg class="icon mobile-tool-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m4 16 1-4L15 2l4 4L9 16l-5 1Zm10-13 4 4M3 21h18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        stamp: '<svg class="icon mobile-tool-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 10V6a3 3 0 1 1 6 0v4l4 2a2 2 0 0 1 1 2v3H4v-3a2 2 0 0 1 1-2l4-2ZM5 21h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        text: '<svg class="icon mobile-tool-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7V4h13v3m-6.5-3v15M14 11h7m-3.5 0v8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         plus: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
         trash: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M9 7l1-2h4l1 2m-8 0 1 13h8l1-13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         check: '<svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -2205,7 +2245,6 @@
         return {
           place_signature: mode !== "stamp",
           place_stamp: mode !== "signature",
-          add_name_if_missing: true,
           use_ai: aiEnabledEl.checked,
           [key.confirm]: true,
         };
@@ -2276,6 +2315,16 @@
         appShellEl.classList.toggle("documents-collapsed", hasDocuments && !documentsPanelOpen);
         mobileDocumentsToggleEl.setAttribute("aria-expanded", hasDocuments && documentsPanelOpen ? "true" : "false");
         mobileDocumentsToggleEl.disabled = !hasDocuments;
+        const job = jobs.find((entry) => entry[key.id] === selectedId);
+        mobileDocumentTitleEl.textContent = job?.filename || "Подписание";
+        const pageCount = currentPreview?.page_count;
+        const pageLabel = { one: "страница", few: "страницы", many: "страниц" };
+        const category = pageCount && new Intl.PluralRules("ru").select(pageCount);
+        mobileDocumentMetaEl.textContent = pageCount
+          ? `${pageCount} ${pageLabel[category] || "страницы"}`
+          : job ? readableStatus(job.status) : "";
+        mobileDocumentMetaEl.classList.toggle("hidden", !job);
+        restoreAutoMobileEl.classList.toggle("hidden", !currentPreview);
       }
 
       function setDocumentsPanelOpen(open) {
@@ -2289,6 +2338,7 @@
         } catch {
           showToast("Не удалось очистить предыдущие документы");
         }
+          draftItemsById.clear();
           selectedId = null;
           currentPreview = null;
           currentItems = [];
@@ -2460,6 +2510,17 @@
       }
 
       async function openPreview(id) {
+        if (currentPreview && selectedId === id) return;
+        if (currentPreview) {
+          const prepared = prepareItemsForSave();
+          if (JSON.stringify(prepared) !== JSON.stringify(currentPreview[key.items])) {
+            draftItemsById.set(selectedId, prepared);
+          } else {
+            draftItemsById.delete(selectedId);
+          }
+        }
+        placingText = false;
+        editingText = false;
         const job = jobs.find((item) => item[key.id] === id);
         const loadToken = ++previewLoadToken;
         revokePreviewImageUrls();
@@ -2489,18 +2550,18 @@
           return;
         }
 
-        currentPreview = await response.json();
+        const preview = await response.json();
         if (loadToken !== previewLoadToken) return;
-        currentItems = structuredClone(currentPreview[key.items] || []);
-        autoItems = structuredClone(currentItems);
-        selectedOverlay = firstOverlayId();
+        currentPreview = preview;
+        autoItems = structuredClone(currentPreview[key.items] || []);
+        currentItems = structuredClone(draftItemsById.get(id) || autoItems);
+        selectedOverlay = mobileLayout.matches ? null : firstOverlayId();
         isEditorFullscreen = false;
         renderDocuments();
         renderEditor();
       }
 
       function renderLoadingEditor(job) {
-        editorEl.classList.remove("needs-review-notice");
         const filename = job?.filename || "Документ";
         editorEl.innerHTML = `
           <div class="panel editor-loading">
@@ -2516,7 +2577,6 @@
       }
 
       function renderOpeningEditor(job) {
-        editorEl.classList.remove("needs-review-notice");
         const filename = job?.filename || "Документ";
         editorEl.innerHTML = `
           <div class="panel editor-loading">
@@ -2534,11 +2594,7 @@
       function renderEditor() {
         if (!currentPreview) return;
         const job = jobs.find((item) => item[key.id] === selectedId);
-        const needsReview = job?.status === "needs_review" || currentItems.some((item) => item.needs_manual_review);
-        const showNotice = needsReview && !job?.confirmed_by_user;
-        editorEl.classList.toggle("needs-review-notice", showNotice);
         editorEl.innerHTML = `
-          ${showNotice ? '<div class="notice"><strong>Проверьте расположение подписи</strong><span>Перед скачиванием подтвердите, что подпись и печать стоят правильно</span></div>' : ""}
           <div class="panel">
             <div class="editor-header">
               <div class="editor-title-row">
@@ -2549,14 +2605,17 @@
               </button>
               <div class="editor-actions">
                 <div class="add-actions">
-                  <button type="button" id="add-signature">${icons.plus} Подпись</button>
-                  <button type="button" id="add-stamp">${icons.plus} Печать</button>
+                  <button type="button" id="add-signature">${icons.plus}${icons.signature}<span>Подпись</span></button>
+                  <button type="button" id="add-stamp">${icons.plus}${icons.stamp}<span>Печать</span></button>
+                  <button type="button" id="add-text" aria-pressed="false">${icons.plus}${icons.text}<span>Текст</span></button>
+                  <button type="button" id="confirm-doc-mobile" class="primary-button" aria-label="Подтвердить документ" title="Подтвердить документ">${icons.check}</button>
                 </div>
                 <div class="finish-actions">
                   <button type="button" id="confirm-doc" class="primary-button">${icons.check} Подтвердить</button>
                   <button type="button" id="download-doc" class="primary-button">Скачать PDF</button>
                 </div>
               </div>
+              <p id="text-placement-hint" class="text-placement-hint hidden" role="status">Выберите место для текста на странице</p>
             </div>
             <div class="editor-grid">
               <div id="pages" class="pages"></div>
@@ -2570,14 +2629,16 @@
                   <button type="button" id="delete-selected" class="danger-button">${icons.trash} Удалить</button>
                   <button type="button" id="restore-auto">Вернуть автоматически</button>
                 </div>
-                <div class="mobile-editor-actions">
-                  <button type="button" id="confirm-doc-mobile" class="primary-button">${icons.check} Подтвердить</button>
-                  <button type="button" id="download-doc-mobile" class="primary-button">Скачать PDF</button>
-                </div>
                 <details class="tech-details">
                   <summary>Технические детали</summary>
                   <pre>${escapeHtml(JSON.stringify(technicalSummary(job), null, 2))}</pre>
                 </details>
+                <div id="text-toolbar" class="text-toolbar hidden" aria-label="Настройки текста" role="group">
+                  <label>Размер <input id="text-size" type="number" min="6" max="72" step="1" /> пт</label>
+                  <label>Цвет <input id="text-color" type="color" /></label>
+                  <button type="button" id="edit-text">Редактировать</button>
+                  <button type="button" id="delete-text-mobile" class="danger-button" aria-label="Удалить текст">${icons.trash}</button>
+                </div>
               </aside>
             </div>
           </div>
@@ -2585,11 +2646,30 @@
 
         document.querySelector("#add-signature").addEventListener("click", () => addManual("signature"));
         document.querySelector("#add-stamp").addEventListener("click", () => addManual("stamp"));
+        document.querySelector("#add-text").addEventListener("click", () => {
+          const next = !placingText;
+          clearSelection();
+          setTextPlacementMode(next);
+        });
+        document.querySelector("#text-size").addEventListener("change", (event) => {
+          const selected = getSelectedModel();
+          if (selected?.type !== "name") return;
+          const size = event.target.valueAsNumber || selected.model.font_size || defaultTextSize;
+          resizeText(selected, Math.min(72, Math.max(6, size)));
+        });
+        document.querySelector("#text-color").addEventListener("input", (event) => {
+          const selected = getSelectedModel();
+          if (selected?.type !== "name") return;
+          selected.model.color = event.target.value;
+          selected.model.font_size ??= defaultTextSize;
+          updateTextOverlay(document.querySelector(".text-overlay.selected"), selected.model, selectedPage(selected));
+        });
+        document.querySelector("#edit-text").addEventListener("click", () => setTextEditing(!editingText));
+        document.querySelector("#delete-text-mobile").addEventListener("click", deleteSelected);
         document.querySelector("#fullscreen-editor").addEventListener("click", toggleEditorFullscreen);
         document.querySelector("#confirm-doc").addEventListener("click", confirmDocument);
         document.querySelector("#download-doc").addEventListener("click", (event) => downloadCurrent(event.currentTarget));
         document.querySelector("#confirm-doc-mobile").addEventListener("click", confirmDocument);
-        document.querySelector("#download-doc-mobile").addEventListener("click", (event) => downloadCurrent(event.currentTarget));
         document.querySelector("#size-down").addEventListener("click", () => scaleSelected(0.9));
         document.querySelector("#size-up").addEventListener("click", () => scaleSelected(1.1));
         document.querySelector("#delete-selected").addEventListener("click", deleteSelected);
@@ -2608,13 +2688,22 @@
             </div>
           `;
           pagesEl.appendChild(pageEl);
-          pageEl.querySelector(".page-canvas").addEventListener("pointerdown", (event) => {
+          const canvas = pageEl.querySelector(".page-canvas");
+          canvas.addEventListener("pointerdown", (event) => {
+            if (placingText && event.isPrimary && event.button === 0) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (canvas.classList.contains("image-ready")) addManualText(event, canvas, page);
+              return;
+            }
             if (event.target instanceof Element && event.target.closest(".overlay")) return;
             clearSelection();
-          });
+          }, { capture: true });
         }
 
         renderOverlays();
+        selectOverlayElement();
+        setTextPlacementMode(placingText);
         renderSelectedTool();
         updateEditorDownloadButtons();
         applyEditorFullscreen(false);
@@ -2737,7 +2826,7 @@
           if (!page || !canvas) continue;
           if (item.signature) canvas.appendChild(createOverlay(page, item, "signature", assetUrls.signature));
           if (item.stamp) canvas.appendChild(createOverlay(page, item, "stamp", assetUrls.stamp));
-          if (item.name) canvas.appendChild(createTextOverlay(page, item, "name"));
+          if (item.name) canvas.appendChild(createTextOverlay(page, item));
         }
       }
 
@@ -2762,6 +2851,7 @@
         setOverlayStyle(overlay, item[type].bbox, page);
         overlay.innerHTML = `<img src="${imageUrl}" alt="${type === "stamp" ? "Печать" : "Подпись"}" /><div class="resize-handle"></div>`;
         overlay.addEventListener("pointerdown", (event) => {
+          clearSelection();
           selectedOverlay = overlayId(item, type);
           renderSelectedTool();
           selectOverlayElement();
@@ -2771,31 +2861,108 @@
         return overlay;
       }
 
-      function createTextOverlay(page, item, type) {
+      function createTextOverlay(page, item) {
+        const model = item.name;
+        const id = overlayId(item, "name");
         const overlay = document.createElement("div");
-        overlay.className = `overlay text-overlay ${item[type].enabled ? "" : "disabled"} ${selectedOverlay === overlayId(item, type) ? "selected" : ""}`;
+        overlay.className = `overlay text-overlay ${model.enabled ? "" : "disabled"}`;
         overlay.dataset.placementId = item.placement_id;
-        overlay.dataset.type = type;
-        setOverlayStyle(overlay, item[type].bbox, page);
-        overlay.innerHTML = `<span>${escapeHtml(item[type].text)}</span><div class="resize-handle"></div>`;
+        overlay.dataset.type = "name";
+        overlay.tabIndex = 0;
+        overlay.setAttribute("aria-label", "Текст на странице");
+        overlay.innerHTML = '<span></span><input type="text" class="hidden" aria-label="Текст на странице" placeholder="Введите текст" maxlength="200" /><div class="resize-handle"></div>';
+        const input = overlay.querySelector("input");
+        input.value = model.text;
+        input.addEventListener("input", () => {
+          model.text = input.value;
+          model.font_size ??= defaultTextSize;
+          updateTextOverlay(overlay, model, page);
+        });
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            setTextEditing(false);
+          }
+        });
         overlay.addEventListener("pointerdown", (event) => {
-          selectedOverlay = overlayId(item, type);
-          renderSelectedTool();
-          selectOverlayElement();
-          startDrag(event, overlay, page);
+          if (event.target === input) return;
+          const alreadySelected = selectedOverlay === id;
+          if (!alreadySelected) {
+            clearSelection();
+            selectedOverlay = id;
+            selectOverlayElement();
+            renderSelectedTool();
+          }
+          startDrag(event, overlay, page, () => setTextEditing(true));
+        });
+        overlay.addEventListener("keydown", (event) => {
+          if (event.target !== overlay || event.key !== "Enter") return;
+          clearSelection();
+          selectedOverlay = id;
+          setTextEditing(true);
         });
         overlay.querySelector(".resize-handle").addEventListener("pointerdown", (event) => startResize(event, overlay, page));
+        updateTextOverlay(overlay, model, page);
+        document.fonts.load('14px "Document Text"').then(() => {
+          if (overlay.isConnected) updateTextOverlay(overlay, model, page);
+        }).catch(() => {});
         return overlay;
+      }
+
+      function updateTextOverlay(overlay, model, page) {
+        const { bbox, text } = model;
+        const span = overlay.querySelector("span");
+        span.textContent = text.trim();
+        textMeasure.font = '100px "Document Text", Arial, sans-serif';
+        const textWidth = textMeasure.measureText(span.textContent).width / 100;
+        const requestedSize = model.font_size || defaultTextSize;
+        const size = Math.min(requestedSize, (bbox.y1 - bbox.y0) / 1.5, (bbox.x1 - bbox.x0) / (textWidth || 1));
+        overlay.style.setProperty("--pdf-font-size", `${100 * size / page.page_size.width}cqw`);
+        overlay.style.color = model.color || "#000000";
+        setOverlayStyle(overlay, bbox, page);
+      }
+
+      function setTextPlacementMode(active) {
+        placingText = active;
+        editorEl.classList.toggle("placing-text", active);
+        document.querySelector("#add-text")?.setAttribute("aria-pressed", String(active));
+        document.querySelector("#text-placement-hint")?.classList.toggle("hidden", !active);
+      }
+
+      function setTextEditing(active) {
+        editingText = active;
+        selectOverlayElement();
+        renderSelectedTool();
+        const overlay = document.querySelector(".text-overlay.selected");
+        if (active && overlay) {
+          const input = overlay.querySelector("input");
+          input.focus({ preventScroll: true });
+          input.setSelectionRange(input.value.length, input.value.length);
+        } else {
+          overlay?.focus({ preventScroll: true });
+        }
       }
 
       function selectOverlayElement() {
         for (const el of document.querySelectorAll(".overlay")) {
-          el.classList.toggle("selected", `${el.dataset.placementId}:${el.dataset.type}` === selectedOverlay);
+          const isSelected = `${el.dataset.placementId}:${el.dataset.type}` === selectedOverlay;
+          el.classList.toggle("selected", isSelected);
+          if (el.dataset.type === "name") {
+            el.querySelector("input").classList.toggle("hidden", !(isSelected && editingText));
+            el.querySelector("span").classList.toggle("hidden", isSelected && editingText);
+          }
         }
       }
 
       function clearSelection() {
+        const selected = getSelectedModel();
+        if (selected?.type === "name" && !selected.model.text.trim()) {
+          selected.item.name = null;
+          currentItems = currentItems.filter((item) => item.signature || item.stamp || item.name);
+          document.querySelector(".text-overlay.selected")?.remove();
+        }
         selectedOverlay = null;
+        editingText = false;
         selectOverlayElement();
         renderSelectedTool();
       }
@@ -2849,7 +3016,16 @@
 
       function renderSelectedTool() {
         const selected = getSelectedModel();
-        const label = selected?.type === "signature" ? "Подпись" : selected?.type === "stamp" ? "Печать" : selected?.type === "name" ? "ФИО" : "Выберите на странице";
+        const label = selected?.type === "signature" ? "Подпись" : selected?.type === "stamp" ? "Печать" : selected?.type === "name" ? "Текст" : "Выберите на странице";
+        const toolbar = document.querySelector("#text-toolbar");
+        toolbar?.classList.toggle("hidden", selected?.type !== "name");
+        editorEl.classList.toggle("text-selected", selected?.type === "name");
+        editorEl.classList.toggle("has-selection", Boolean(selected));
+        if (toolbar && selected?.type === "name") {
+          toolbar.querySelector("#text-size").value = Math.round(selected.model.font_size || defaultTextSize);
+          toolbar.querySelector("#text-color").value = selected.model.color || "#000000";
+          toolbar.querySelector("#edit-text").textContent = editingText ? "Готово" : "Редактировать";
+        }
         const nameEl = document.querySelector("#selected-name");
         if (nameEl) nameEl.textContent = selected ? `Выбрано: ${label}` : label;
         for (const id of ["#size-down", "#size-up", "#delete-selected"]) {
@@ -2865,12 +3041,15 @@
         overlay.style.height = `${((bbox.y1 - bbox.y0) / page.page_size.height) * 100}%`;
       }
 
-      function startDrag(event, overlay, page) {
-        if (event.target.classList.contains("resize-handle")) return;
+      function startDrag(event, overlay, page, onClick) {
+        if (event.button !== 0 || event.target.classList.contains("resize-handle")) return;
         event.preventDefault();
         overlay.setPointerCapture(event.pointerId);
         const start = { x: event.clientX, y: event.clientY, bbox: structuredClone(getOverlayModel(overlay).bbox) };
+        let dragged = false;
         const onMove = (moveEvent) => {
+          if (!dragged && Math.hypot(moveEvent.clientX - start.x, moveEvent.clientY - start.y) < 4) return;
+          dragged = true;
           const rect = overlay.parentElement.getBoundingClientRect();
           const dx = ((moveEvent.clientX - start.x) / rect.width) * page.page_size.width;
           const dy = ((moveEvent.clientY - start.y) / rect.height) * page.page_size.height;
@@ -2881,34 +3060,42 @@
           setOverlayStyle(overlay, next, page);
         };
         const onUp = () => {
-          overlay.releasePointerCapture(event.pointerId);
-          overlay.removeEventListener("pointermove", onMove);
-          overlay.removeEventListener("pointerup", onUp);
+          if (!dragged) onClick?.();
         };
         overlay.addEventListener("pointermove", onMove);
         overlay.addEventListener("pointerup", onUp);
+        overlay.addEventListener("lostpointercapture", () => {
+          overlay.removeEventListener("pointermove", onMove);
+          overlay.removeEventListener("pointerup", onUp);
+        }, { once: true });
       }
 
       function startResize(event, overlay, page) {
+        if (event.button !== 0) return;
         event.preventDefault();
         event.stopPropagation();
         overlay.setPointerCapture(event.pointerId);
-        const start = { x: event.clientX, y: event.clientY, bbox: structuredClone(getOverlayModel(overlay).bbox) };
+        const model = getOverlayModel(overlay);
+        const start = { x: event.clientX, y: event.clientY, bbox: structuredClone(model.bbox), size: model.font_size || defaultTextSize };
         const onMove = (moveEvent) => {
           const rect = overlay.parentElement.getBoundingClientRect();
           const dx = ((moveEvent.clientX - start.x) / rect.width) * page.page_size.width;
           const dy = ((moveEvent.clientY - start.y) / rect.height) * page.page_size.height;
+          if (overlay.dataset.type === "name") {
+            const width = start.bbox.x1 - start.bbox.x0;
+            const height = start.bbox.y1 - start.bbox.y0;
+            const factor = 1 + (dx * width + dy * height) / (width ** 2 + height ** 2);
+            resizeText(getSelectedModel(), Math.min(72, Math.max(6, start.size * factor)), start);
+            return;
+          }
           const next = clampBbox({ x0: start.bbox.x0, y0: start.bbox.y0, x1: Math.max(start.bbox.x0 + 24, start.bbox.x1 + dx), y1: Math.max(start.bbox.y0 + 16, start.bbox.y1 + dy) }, page);
           updateOverlayModel(overlay, next);
           setOverlayStyle(overlay, next, page);
         };
-        const onUp = () => {
-          overlay.releasePointerCapture(event.pointerId);
-          overlay.removeEventListener("pointermove", onMove);
-          overlay.removeEventListener("pointerup", onUp);
-        };
         overlay.addEventListener("pointermove", onMove);
-        overlay.addEventListener("pointerup", onUp);
+        overlay.addEventListener("lostpointercapture", () => {
+          overlay.removeEventListener("pointermove", onMove);
+        }, { once: true });
       }
 
       function getOverlayModel(overlay) {
@@ -2931,10 +3118,33 @@
         return { item, type, model: item[type] };
       }
 
+      function selectedPage(selected) {
+        return currentPreview.pages.find((entry) => entry.page_number === selected.item.page_number);
+      }
+
+      function resizeText(selected, size, start = null) {
+        const page = selectedPage(selected);
+        const bbox = start?.bbox || selected.model.bbox;
+        const factor = start ? size / start.size : 1;
+        selected.model.font_size = size;
+        selected.model.bbox = clampBbox({
+          ...bbox,
+          x1: bbox.x0 + (bbox.x1 - bbox.x0) * factor,
+          y1: bbox.y0 + Math.max(20, size * 1.5),
+        }, page);
+        updateTextOverlay(document.querySelector(".text-overlay.selected"), selected.model, page);
+        document.querySelector("#text-size").value = Math.round(size);
+      }
+
       function scaleSelected(factor) {
         const selected = getSelectedModel();
         if (!selected) return;
-        const page = currentPreview.pages.find((entry) => entry.page_number === selected.item.page_number);
+        if (selected.type === "name") {
+          const size = selected.model.font_size || defaultTextSize;
+          resizeText(selected, Math.min(72, Math.max(6, Math.round(size * factor))));
+          return;
+        }
+        const page = selectedPage(selected);
         const bbox = selected.model.bbox;
         const cx = (bbox.x0 + bbox.x1) / 2;
         const cy = (bbox.y0 + bbox.y1) / 2;
@@ -2951,6 +3161,7 @@
         selected.item[selected.type] = null;
         currentItems = currentItems.filter((item) => item.signature || item.stamp || item.name);
         selectedElement?.remove();
+        editingText = false;
         selectedOverlay = firstOverlayId();
         selectOverlayElement();
         renderSelectedTool();
@@ -2962,14 +3173,24 @@
       }
 
       function restoreAuto() {
-        currentItems = structuredClone(autoItems);
+        setTextPlacementMode(false);
+        editingText = false;
+        const restored = new Map(
+          structuredClone(autoItems).filter((item) => item.signature || item.stamp)
+            .map((item) => [item.placement_id, { ...item, name: null }]),
+        );
+        for (const item of currentItems) {
+          if (!item.name?.text.trim()) continue;
+          const images = restored.get(item.placement_id);
+          restored.set(item.placement_id, { ...item, signature: images?.signature || null, stamp: images?.stamp || null });
+        }
+        currentItems = [...restored.values()];
         selectedOverlay = firstOverlayId();
         renderEditor();
       }
 
-      function addManual(type) {
-        const page = currentPreview.pages[0];
-        const item = {
+      function newManualPlacement(page) {
+        return {
           placement_id: `manual_${crypto.randomUUID()}`,
           page_number: page.page_number,
           signature: null,
@@ -2979,6 +3200,33 @@
           needs_manual_review: false,
           source: "manual",
         };
+      }
+
+      function addManualText(event, canvas, page) {
+        const rect = canvas.getBoundingClientRect();
+        const x = (event.clientX - rect.left - canvas.clientLeft) / canvas.clientWidth * page.page_size.width;
+        const y = (event.clientY - rect.top - canvas.clientTop) / canvas.clientHeight * page.page_size.height;
+        const width = Math.min(240, Math.max(80, page.page_size.width - x));
+        const item = newManualPlacement(page);
+        item.name = {
+          enabled: true,
+          text: "",
+          font_size: defaultTextSize,
+          color: "#000000",
+          bbox: clampBbox({ x0: x, y0: y, x1: x + width, y1: y + defaultTextSize * 1.5 }, page),
+        };
+        currentItems.push(item);
+        selectedOverlay = overlayId(item, "name");
+        canvas.appendChild(createTextOverlay(page, item));
+        setTextPlacementMode(false);
+        setTextEditing(true);
+      }
+
+      function addManual(type) {
+        clearSelection();
+        setTextPlacementMode(false);
+        const page = currentPreview.pages[0];
+        const item = newManualPlacement(page);
         if (type === "signature") {
           item.signature = { enabled: true, bbox: { x0: page.page_size.width * 0.25, y0: page.page_size.height * 0.72, x1: page.page_size.width * 0.58, y1: page.page_size.height * 0.8 }, rotation: 0 };
         } else {
@@ -2990,27 +3238,35 @@
       }
 
       function clampBbox(bbox, page) {
-        const width = bbox.x1 - bbox.x0;
-        const height = bbox.y1 - bbox.y0;
+        const width = Math.min(bbox.x1 - bbox.x0, page.page_size.width);
+        const height = Math.min(bbox.y1 - bbox.y0, page.page_size.height);
         const x0 = Math.min(Math.max(0, bbox.x0), page.page_size.width - width);
         const y0 = Math.min(Math.max(0, bbox.y0), page.page_size.height - height);
         return { x0, y0, x1: Math.min(page.page_size.width, x0 + width), y1: Math.min(page.page_size.height, y0 + height) };
       }
 
-      async function saveCurrent() {
-        if (!selectedId) return false;
-        const preparedItems = prepareItemsForSave();
-        const response = await apiFetch(`/placement/${selectedId}`, {
+      async function saveDocumentEdits(jobId, items) {
+        const previousDraft = draftItemsById.get(jobId);
+        const response = await apiFetch(`/placement/${jobId}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ [key.items]: preparedItems, confirmed_by_user: true }),
+          body: JSON.stringify({ [key.items]: items, confirmed_by_user: true }),
         });
         if (!response.ok) {
           const body = await response.json().catch(() => ({}));
           showToast(`Не удалось сохранить правки${body.detail ? `: ${formatError(body.detail)}` : ""}`);
           return false;
         }
-        currentItems = preparedItems;
+        if (draftItemsById.get(jobId) === previousDraft) draftItemsById.delete(jobId);
+        return true;
+      }
+
+      async function saveCurrent() {
+        if (!selectedId || !currentPreview) return false;
+        const preview = currentPreview;
+        const prepared = prepareItemsForSave();
+        if (!(await saveDocumentEdits(selectedId, prepared))) return false;
+        preview[key.items] = prepared;
         await loadJobs();
         return true;
       }
@@ -3023,6 +3279,10 @@
               if (next[type] && !validOverlay(next[type])) {
                 next[type] = null;
               }
+            }
+            if (next.name) {
+              next.name.text = next.name.text.trim();
+              if (!next.name.text) next.name = null;
             }
             return next;
           })
@@ -3049,16 +3309,21 @@
       }
 
       async function confirmDocument() {
-        if (await saveCurrent()) {
-          renderEditor();
-          showToast("Документ подтвержден");
+        const jobId = selectedId;
+        if (!(await saveCurrent())) return;
+        if (selectedId === jobId) {
+          const job = jobs.find((item) => item[key.id] === jobId);
+          const details = editorEl.querySelector(".tech-details pre");
+          if (details) details.textContent = JSON.stringify(technicalSummary(job), null, 2);
         }
+        showToast("Документ подтвержден");
       }
 
       async function downloadCurrent(button) {
         await withDownloadLoading(button, async () => {
+          const jobId = selectedId;
           if (!(await saveCurrent())) return;
-          await exportJobs([selectedId]);
+          await exportJobs([jobId]);
         });
       }
 
@@ -3066,6 +3331,10 @@
         await withDownloadLoading(button, async () => {
           if (selectedId && currentPreview && !(await saveCurrent())) return;
           const readyIds = jobs.filter((job) => job.status !== "failed").map((job) => job[key.id]);
+          for (const id of readyIds) {
+            const draft = draftItemsById.get(id);
+            if (draft && !(await saveDocumentEdits(id, draft))) return;
+          }
           await exportJobs(readyIds, { forceZip: true });
         });
       }
@@ -3125,7 +3394,9 @@
         button.dataset.originalHtml = button.innerHTML;
         button.classList.add("is-loading");
         button.disabled = true;
-        button.innerHTML = `<span class="button-spinner" aria-hidden="true"></span><span>${text}</span>`;
+        const spinner = '<span class="button-spinner" aria-hidden="true"></span>';
+        button.setAttribute("aria-busy", "true");
+        button.innerHTML = button === mobileDownloadAllEl ? spinner : `${spinner}<span>${text}</span>`;
       }
 
       function clearButtonLoading(button) {
@@ -3135,6 +3406,7 @@
           delete button.dataset.originalHtml;
         }
         button.classList.remove("is-loading");
+        button.removeAttribute("aria-busy");
       }
 
       function setAllDownloadButtonsDisabled(disabled) {
@@ -3142,23 +3414,22 @@
       }
 
       function updateEditorDownloadButtons() {
-        const disabled = busy || downloading || !selectedId || !currentPreview;
-        for (const button of document.querySelectorAll("#download-doc, #download-doc-mobile")) {
-          button.disabled = disabled;
-        }
+        const button = editorEl.querySelector("#download-doc");
+        if (button) button.disabled = busy || downloading || !selectedId || !currentPreview;
       }
 
       function downloadButtons() {
         return [
           downloadAllEl,
           mobileDownloadAllEl,
-          ...document.querySelectorAll("#download-doc, #download-doc-mobile"),
+          editorEl.querySelector("#download-doc"),
         ].filter(Boolean);
       }
 
       function setBusy(value, message = "") {
         busy = value;
         updateDownloadAllState();
+        updateEditorDownloadButtons();
         if (message) showToast(message);
       }
 
@@ -3179,32 +3450,56 @@
       uploadStampEl.addEventListener("click", () => stampFileEl.click());
       signatureFileEl.addEventListener("change", () => uploadUserAsset("signature", signatureFileEl.files[0]));
       stampFileEl.addEventListener("change", () => uploadUserAsset("stamp", stampFileEl.files[0]));
-      logoutEl.addEventListener("click", async () => {
+      async function logout() {
         await apiFetch("/auth/logout", { method: "POST" }).catch(() => {});
         clearAuth();
+        draftItemsById.clear();
         currentPreview = null;
         currentItems = [];
         jobs = [];
+        selectedId = null;
+        setSettingsOpen(false);
         isEditorFullscreen = false;
         appShellEl.classList.remove("editor-fullscreen-active");
         revokePreviewImageUrls();
         renderDocuments();
         showAuth();
+      }
+
+      logoutEl.addEventListener("click", logout);
+      document.querySelector("#logout-mobile").addEventListener("click", logout);
+      for (const id of ["#mobile-upload", "#mobile-empty-upload"]) {
+        document.querySelector(id).addEventListener("click", () => filesEl.click());
+      }
+      restoreAutoMobileEl.addEventListener("click", () => {
+        if (!currentPreview) return;
+        restoreAuto();
+        setSettingsOpen(false);
       });
       downloadAllEl.addEventListener("click", (event) => downloadAll(event.currentTarget));
       mobileDownloadAllEl.addEventListener("click", (event) => downloadAll(event.currentTarget));
       mobileDocumentsToggleEl.addEventListener("click", () => setDocumentsPanelOpen(!documentsPanelOpen));
       settingsToggleEl.addEventListener("click", (event) => {
         event.stopPropagation();
+        setDocumentsPanelOpen(false);
         setSettingsOpen(!settingsMenuEl.classList.contains("open"));
       });
       document.addEventListener("pointerdown", (event) => {
+        if (documentsPanelOpen && !event.target.closest("#documents-panel, #mobile-documents-toggle")) {
+          setDocumentsPanelOpen(false);
+        }
         if (settingsWrapEl.contains(event.target)) return;
         setSettingsOpen(false);
         if (shouldClearSelectionFromPointer(event)) clearSelection();
       });
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
+          if (placingText || getSelectedModel()?.type === "name") {
+            setTextPlacementMode(false);
+            clearSelection();
+            event.preventDefault();
+            return;
+          }
           if (isEditorFullscreen) {
             isEditorFullscreen = false;
             applyEditorFullscreen(false);

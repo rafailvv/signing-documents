@@ -42,7 +42,7 @@ class BoundingBox(BaseModel):
 class ProcessingOptions(BaseModel):
     place_signature: bool = True
     place_stamp: bool = True
-    add_name_if_missing: bool = True
+    add_name_if_missing: bool = Field(default=False, deprecated=True, description="Legacy option. Text is added manually.")
     use_ai: bool = True
     require_manual_confirmation: bool = True
 
@@ -178,11 +178,8 @@ class AIPlacementDecision(BaseModel):
     )
     should_sign: bool = False
     should_stamp: bool = False
-    should_add_name: bool = False
-    name_text: str | None = None
     signature_bbox: BoundingBox | None = None
     stamp_bbox: BoundingBox | None = None
-    name_bbox: BoundingBox | None = None
     confidence: float = Field(ge=0, le=1)
     needs_manual_review: bool = True
     reason: str = Field(min_length=1)
@@ -200,8 +197,10 @@ class ImageOverlay(BaseModel):
 
 class NameOverlay(BaseModel):
     enabled: bool = True
-    text: str = "Венедиктов Р.В."
+    text: str
     bbox: BoundingBox
+    font_size: float | None = Field(default=None, ge=6, le=72)
+    color: str = Field(default="#000000", pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 class Placement(BaseModel):
